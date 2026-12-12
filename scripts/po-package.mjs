@@ -50,7 +50,10 @@ assert(!fs.existsSync(installer),'Šios versijos diegiklis jau yra. Jis neperra�
 fs.mkdirSync(release,{recursive:true});
 console.log('Ruošiamas paketas',name,stage);
 
-copy(mac ? path.join(runtime,'PO-Code.app') : runtime,image,file => !/^(default_app\.asar|electron_proxy\.exe)$/.test(path.basename(file)));
+const devEntry = path.join(runtime,'PO-Code.app/Contents/Resources/app');
+copy(mac ? path.join(runtime,'PO-Code.app') : runtime,image,file =>
+	file!==devEntry && !/^(default_app\.asar|electron_proxy\.exe)$/.test(path.basename(file)));
+assert(!fs.existsSync(path.join(app,'development.mjs')),'Kūrimo paleidiklis negali patekti į diegiklį.');
 const executable = path.join(image,mac?'Contents/MacOS/PO-Code':linux?'po-code':'PO-Code.exe');
 assert(fs.existsSync(executable),executable);
 copy(output,path.join(app,'out'),file=>!file.endsWith('.map') && !/nls\.(metadata|keys)\.json$/.test(file));

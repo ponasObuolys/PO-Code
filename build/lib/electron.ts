@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 import { Readable } from 'stream';
 import vfs from 'vinyl-fs';
@@ -282,6 +283,9 @@ async function main(arch: string = process.arch): Promise<void> {
 	const electronPath = path.join(root, '.build', 'electron');
 	await util.rimraf(electronPath)();
 	await util.streamToPromise(getElectron(arch)());
+	if (process.platform === 'darwin' && product.nameShort === 'PO-Code') {
+		execFileSync(process.execPath, ['scripts/po-version.cjs', 'mac'], { cwd: root, stdio: 'inherit' });
+	}
 }
 
 if (import.meta.main) {

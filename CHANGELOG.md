@@ -2,6 +2,13 @@
 
 ## Dar neišleista
 
+## 0.3.1 – 2026-12-13
+
+- Tiesiogiai iš „Finder“ ar „Dock“ paleista „Mac“ kūrimo versija atveria „PO-Code“ darbo vietą.
+- „Naujas pokalbis“ (+) atveria atskirą kortelę. Ankstesnės kortelės pokalbis ir juodraštis lieka vietoje.
+- Dar kartą spustelėjus „Failai“, „Pakeitimai“ arba „Terminalas“, atvertas skydelis užsiveria. Terminalas veikia ir be projekto aplanko.
+- Programa paaiškina, kai trūksta užduoties ar neparuošta pakeitimų. Patikslinti lietuviški failų ir versijų valdymo skydelių tekstai.
+
 ## 0.3.0 – 2026-12-12
 
 - „PO-Code“ prijungta prie viešos „ponasObuolys/PO-Code“ saugyklos. Naujinimų aprašus patvirtina atskiras „Ed25519“ raktas.

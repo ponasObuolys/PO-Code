@@ -20,8 +20,20 @@ test('product, panel, changelog and release tag agree',()=>{
 	assert.throws(()=>nextVersion('01.0.0','major'));
 	assert.throws(()=>nextVersion('1.0.0','edit'));
 });
+// The optional tooltip on a Markdown command link is translatable prose.
+// Match only plain-text tooltips. Never strip command IDs, arguments or placeholders.
+function tokens(value){
+	const syntax=value.match(/\{[\w.:-]+\}|\$\([\w-]+\)|`[^`\n]*`|\]\([^)\n]*\)|#[\w.-]+#/g)||[];
+	return syntax.map(item=>item.replace(/^(\]\(command:[\w.-]+) '[\p{L} „“]+'\)$/u,"$1 '…')")).sort();
+}
+test('translated command hints must preserve the action and its arguments',()=>{
+	const source=tokens("[Clone](command:git.clone 'Clone repository')");
+	assert.deepEqual(tokens("[Klonuoti](command:git.clone 'Klonuoti saugyklą')"),source);
+	assert.notDeepEqual(tokens("[Klonuoti](command:git.push 'Klonuoti saugyklą')"),source);
+	assert.notDeepEqual(tokens("[Klonuoti](command:git.clone 'Klonuoti {0}')"),source);
+	assert.notDeepEqual(tokens("[Klonuoti](command:git.clone?1 'Klonuoti saugyklą')"),source);
+});
 test('static translations preserve all format arguments, icons and markdown targets',()=>{
-	const tokens=value=>(value.match(/\{[\w.:-]+\}|\$\([\w-]+\)|`[^`\n]*`|\]\([^)\n]*\)|#[\w.-]+#/g)||[]).sort();
 	assert(Object.keys(messages).length>30000);
 	for(const [source,lt] of Object.entries(messages)){
 		assert(lt.trim() && !lt.includes('⁇'),source);

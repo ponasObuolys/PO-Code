@@ -4,7 +4,7 @@
   "icon": "media/obuolys.png",
   "description": "Lietuviška projekto darbo vieta",
   "publisher": "ponas-obuolys",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "engines": {
     "vscode": "^1.100.0"
   },
@@ -18,6 +18,9 @@
     }
   },
   "contributes": {
+    "configurationDefaults": {
+      "terminal.integrated.initialHint": false
+    },
     "commands": [
       {
         "command": "poCode.checkUpdates",

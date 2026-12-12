@@ -10,6 +10,8 @@ Bandomoji programa, pagrįsta „Code - OSS“ 1.150.0. „PO-Code“ langą kur
 4. „Gemini“ galima rinktis, kai kompiuteryje yra „agy“ arba „gemini“ vykdomasis failas. Tai pradinis terminalo režimas. Užduotis kopijuojama į iškarpinę, kad galėtum ją įklijuoti kliente.
 5. Uždarytą „PO-Code“ kortelę sugrąžina ⌘⌥P („Mac“) arba Ctrl+Alt+P. Komandų paieškoje taip pat yra „PO-Code: Atverti darbo vietą“.
 
+Mygtukas **+ Naujas pokalbis** atveria kitą kortelę. Kiekvienoje kortelėje gali turėti atskirą juodraštį, pokalbį ir agentą. Norėdamas tęsti ankstesnį pokalbį, pasirink jo kortelę viršuje. Uždarius kortelę jos pokalbis neišsaugomas. „Failai“, „Pakeitimai“ ir „Terminalas“ paslepia arba vėl parodo atitinkamą skydelį. Terminalą gali atverti ir nepasirinkęs projekto.
+
 ## Kalbėjimas
 
 Diktavimas veikia be POW. Laikyk mikrofono mygtuką arba Alt ir tarpą, kol kalbi. „Mac“ klavišas Alt vadinamas Option. Palauk, kol pasirodys „Klausau“. Atleidus mygtuką iki minutės trukmės frazė atpažįstama vietoje. Praradus lango fokusą įrašymas atšaukiamas. Pirmą kartą sistema gali prašyti leidimo naudoti mikrofoną. „Mac“ kompiuteryje paleisk per „PO-Code.app“. Leidimo šiai versijai turi prašyti „PO-Code“. Jei atveriant leidimų langą įrašymas nutrūko, suteikęs leidimą dar kartą nuspausk mikrofono mygtuką.
@@ -35,16 +37,13 @@ Pradėk šiame kataloge. Reikalinga „Node.js“ 24 versija, ne senesnė nei nu
 ```sh
 pnpm install --frozen-lockfile
 pnpm run electron
-# Tik „macOS“ sistemoje
-node scripts/po-version.cjs mac
-# Visose sistemose
 pnpm run build-fast --client-only
 pnpm run gulp copy-codicons compile-api-proposal-names compile-extension-point-names transpile-extensions compile-extension-media
 node extensions/po-code/voice.cjs --install
 node scripts/po-code.cjs
 ```
 
-Balso modelis atsisiunčiamas į `.build/liepa`, jo failų SHA-256 sumos tikrinamos. Profilis kuriamas `.build/po-profile`. Galima paleisti su vienu projekto keliu kaip argumentu. „Mac“ kompiuteryje komanda `node scripts/po-version.cjs mac` parengia paleidiklį `.build/PO-Code.app`. Jis veikia savo vietoje, kol yra sukompiliuotas projektas.
+Balso modelis atsisiunčiamas į `.build/liepa`, jo failų SHA-256 sumos tikrinamos. Profilis kuriamas `.build/po-profile`. Galima paleisti su vienu projekto keliu kaip argumentu. „Mac“ kompiuteryje `pnpm run electron` taip pat parengia paleidiklį `.build/PO-Code.app` ir tiesioginio paleidimo failus kūrimo programai. Jei jau turi ankstesnę kūrimo aplinką, juos atnaujinsi komanda `node scripts/po-version.cjs mac`. Kūrimo versijai reikia sukompiliuoto projekto.
 
 ```sh
 node --test extensions/po-code/test/project.test.cjs extensions/po-code/test/release.test.cjs extensions/po-code/test/updates.test.cjs
@@ -53,6 +52,8 @@ node --test extensions/po-code/test/project.test.cjs extensions/po-code/test/rel
 Garso testams aplinkos kintamajame `PO_TEST_WAV` nurodyk absoliutų 16 kHz vieno kanalo WAV kelią su fraze „Parodyk pakeitimus. Atidaryk failus.“. Be jo trys garso testai praleidžiami. Testai tikrina siuntimo ir naujinimų logiką nesiųsdami duomenų į „GitHub“.
 
 Kai modelis įdiegtas ir nustatytas `PO_TEST_WAV`, komanda `node scripts/po-smoke.cjs` atveria atskirą bandomąjį langą. Ji tikrina pavadinimą, lietuviškus mygtukus, naujinimų meniu, diktavimą ir atmestą leidimą. Naudojamas imituotas mikrofonas. Bandymo metu palik langą aktyvų. Ekrano nuotraukas ir bandomąjį profilį rasi komandos išvestyje nurodytame `.build` poaplankyje.
+
+Mygtukų bandymas `node scripts/po-controls.cjs` naudoja „Playwright“ naršyklę „Chromium“. Jis tikrina tikrą skydelį ir jo komandų apdorojimą su imituotais agentais, sistemos dialogais ir „Git“. Komanda `PO_TEST_DIRECT=1 node scripts/po-smoke.cjs` su nustatytu `PO_TEST_WAV` patikrina tiesioginį paleidimą „Mac“ kompiuteryje be projekto ir be paleidiklio argumentų.
 
 ## Versijos
 

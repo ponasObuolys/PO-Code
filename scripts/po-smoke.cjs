@@ -25,11 +25,20 @@ async function smoke() {
 	git('commit', '-m', 'Pridėti pirmąjį puslapį');
 	fs.writeFileSync(file, 'export const kopa = false;\n');
 
+	const direct=process.env.PO_TEST_DIRECT==='1';
+	assert(!direct||(!process.env.PO_TEST_APP&&process.platform==='darwin'),'Tiesioginio paleidimo bandymas skirtas „Mac“ kūrimo programai.');
 	const options=process.env.PO_TEST_APP ? {
 		executablePath:process.env.PO_TEST_APP,
 		cwd:profile,
 		args:['--user-data-dir',path.join(profile,'profile'),'--extensions-dir',path.join(profile,'external'),'--use-inmemory-secretstorage','--skip-welcome','--skip-release-notes',cwd]
-	} : config(path.join(profile, 'profile'), [cwd]);
+	} : config(path.join(profile, 'profile'), direct?[]:[cwd]);
+	if(direct&&!process.env.PO_TEST_APP){
+		// Start the binary with no app path or launcher environment, as from the Dock.
+		options.args=[];
+		options.env.PO_CODE_DEV_PROFILE=path.join(profile,'profile');
+		for(const key of ['VSCODE_DEV','NODE_ENV','PO_CODE_NODE'])delete options.env[key];
+		options.cwd=profile;
+	}
 	console.log('Bandymo aplankas – '+profile);
 	const app = await _electron.launch({ ...options, timeout: 30000 });
 	const watchdog=setTimeout(()=>app.process().kill('SIGKILL'),65000);
@@ -38,6 +47,7 @@ async function smoke() {
 		console.log('Atvertas bandomasis langas.');
 		window.setDefaultTimeout(7500);
 		assert.equal(await app.evaluate(({ app }) => app.getName()), 'PO-Code');
+		if(direct)assert.equal(await app.evaluate(({app})=>app.getPath('userData')),path.join(profile,'profile'));
 		if(process.env.PO_TEST_APP)assert(await app.evaluate(({app})=>app.isPackaged));
 		const picture = async name => {
 			await window.waitForTimeout(600);
@@ -64,6 +74,53 @@ async function smoke() {
 			await window.keyboard.press('Escape');
 		}
 		const click = action => panel.locator('[data-go="' + action + '"]').first().click();
+		assert.equal(await panel.locator('button').count(),19);
+		assert.equal(await panel.locator('#open').isVisible(),direct);
+		const draft='Mano neišsiųsta užduotis';
+		await panel.locator('#prompt').fill(draft);
+		await click('new');
+		await window.locator('.tab.active').filter({hasText:'Pokalbis 2'}).first().waitFor();
+		let next;
+		const end=Date.now()+10000;
+		while(!next&&Date.now()<end){
+			for(const frame of window.frames()){
+				if(frame!==panel&&await frame.locator('#composer').count())next=frame;
+			}
+			if(!next)await window.waitForTimeout(100);
+		}
+		assert(next,'Neatsivėrė atskira pokalbio kortelė.');
+		await next.locator('h1').filter({hasText:'Naujas pokalbis'}).waitFor();
+		assert.equal(await next.locator('#prompt').inputValue(),'');
+		await next.locator('#prompt').fill('Kitas juodraštis');
+		await picture('new-chat');
+		await window.locator('.tab').filter({hasText:'PO-Code'}).first().click();
+		await panel.locator('#prompt').waitFor();
+		assert.equal(await panel.locator('#prompt').inputValue(),draft);
+		await panel.locator('#prompt').fill('');
+		console.log('Patikrintos dvi atskiros pokalbių kortelės ir juodraštis.');
+		for(const id of ['ask','build']){
+			if(await panel.locator('#'+id).isVisible()){
+				await panel.locator('#'+id).click();
+				await panel.getByText('Įrašyk arba padiktuok užduotį.').waitFor();
+			}
+		}
+		await click('terminal');
+		await window.locator('.part.panel .terminal-wrapper').first().waitFor({state:'visible'});
+		await picture('terminal');
+		await click('terminal');
+		await window.locator('.part.panel .terminal-wrapper').first().waitFor({state:'hidden'});
+		if(direct){
+			for(const action of ['pow','login','commit','prepare']){
+				await click(action);
+				await panel.getByText('Pirma atverk vietinį projekto aplanką.').waitFor();
+			}
+			console.log('Paleidimas be projekto ir be programos kelio veikia.');
+		}else{
+			await click('commit');
+			await panel.getByText(/Nėra paruoštų pakeitimų/).waitFor();
+			await click('prepare');
+			await panel.getByText(/Pirma prijunk šį projektą/).waitFor();
+		}
 		const content = await panel.locator('body').innerText();
 		assert.match(content, /Įrašyti pakeitimus/);
 		assert.match(content, /Siųsti į „GitHub“/);
@@ -72,11 +129,15 @@ async function smoke() {
 		await picture('updates');
 		assert.match(await window.locator('.quick-input-widget').first().innerText(), /Ieškoti naujinimų/);
 		await window.keyboard.press('Escape');
-		await click('files');
-		await picture('files');
-		await click('changes');
-		await picture('changes');
-		assert.match(await window.locator('body').innerText(), /pakeitimai/i);
+		const sidebar=window.locator('.part.sidebar').first();
+		for(const action of ['files','changes']){
+			await click(action);
+			await sidebar.waitFor({state:'visible'});
+			await picture(action);
+			assert.match(await sidebar.innerText(),action==='files'?/failai/i:/pakeitimai|versijų valdymas/i);
+			await click(action);
+			await sidebar.waitFor({state:'hidden'});
+		}
 
 		await window.evaluate(async base => {
 			const bytes = Uint8Array.from(atob(base), x => x.charCodeAt(0));
@@ -114,6 +175,8 @@ async function smoke() {
 		await panel.getByText(/leisk „PO-Code“ naudoti mikrofoną/).waitFor();
 		console.log('Patikrintas „PO-Code“ langas. Bandymo failų aplankas – ' + profile);
 	} catch(error) {
+		const failed=app.windows()[0];
+		if(failed)await failed.screenshot({path:path.join(profile,'klaida.png')}).catch(()=>{});
 		console.error(error);
 		throw error;
 	} finally {

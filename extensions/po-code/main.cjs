@@ -26,9 +26,42 @@ function html(view) {
 function activate(context) {
   require('./updates.cjs').registerUpdates(vscode,context);
   const providers=ai.discover();
+  const chats=new Set();
+  let number=1;
+  function activateChat(chat){
+    chats.delete(chat);
+    chats.add(chat);
+  }
+  function openChat(agent){
+    const title=chats.size?'Pokalbis '+(++number):'PO-Code';
+    const chat=createChat(context,providers,agent,title,{
+      openChat,activateChat,close:chat=>chats.delete(chat),
+      updatePow:root=>{for(const tab of chats)tab.updatePow(root)}
+    });
+    activateChat(chat);
+    return chat;
+  }
+  function show(){
+    const current=Array.from(chats).at(-1);
+    if(!current)return openChat();
+    current.reveal();
+    return current;
+  }
+  context.subscriptions.push(commands.registerCommand('poCode.open',()=>{show()}),
+    commands.registerCommand('poCode.voiceFile',async()=>{
+      const files=await window.showOpenDialog({filters:{WAV:['wav']},canSelectMany:false});
+      if(files?.length)show().listen(files[0].fsPath);
+    }),
+    {dispose:()=>{for(const chat of chats)chat.dispose();chats.clear()}}
+  );
+  show();
+}
+
+// Each tab owns its drafts, history, agent request and Git confirmation.
+function createChat(context,providers,agent,title,tabs) {
   let capture,panel,worker,timer,pending,controller,plan;
   let pow=context.workspaceState.get('powRoot','');
-  let selected=context.workspaceState.get('agent','claude');
+  let selected=agent||context.workspaceState.get('agent','claude');
   if(!providers[selected])selected=Object.keys(providers)[0]||'claude';
   let history=[];
   const post=data=>panel?.webview.postMessage(data);
@@ -38,25 +71,36 @@ function activate(context) {
     controller?.abort();controller=undefined;
     pending=plan=undefined;history=[];post({kind:'reset'});
   }
-  function state(){
+  function state(focus=false){
     post({kind:'state',name:firstFolder()?path.basename(firstFolder().fsPath):'',trusted:workspace.isTrusted,
-      agents:Object.keys(providers),selected,pow:!!pow,voice:voice.available()});
+      agents:Object.keys(providers),selected,pow:!!pow,voice:voice.available(),focus});
   }
-  function show(){
-    if(panel){panel.reveal();return;}
-    panel=window.createWebviewPanel('poCode','PO-Code',vscode.ViewColumn.One,{
-      enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[Uri.file(path.join(__dirname,'media'))]
-    });
-    panel.iconPath=Uri.file(path.join(__dirname,'media','obuolys.png'));
-    const disposing=[];
-    panel.onDidDispose(()=>{
-      panel=undefined;stop();reset();
-      while(disposing.length)disposing.pop().dispose();
-    },null,disposing);
-    panel.onDidChangeViewState(()=>{if(!panel?.visible){stop();cancelPush()}},null,disposing);
-    panel.webview.onDidReceiveMessage(m=>void action(m).catch(e=>notify(e.message)),null,disposing);
-    panel.webview.html=html(panel.webview);
-  }
+  const tab={
+    listen,reveal:()=>panel?.reveal(),dispose:()=>panel?.dispose(),
+    updatePow(root){
+      pow=root;
+      plan=undefined;
+      post({kind:'plan',ready:false});state();
+    }
+  };
+  panel=window.createWebviewPanel('poCode',title,vscode.ViewColumn.Active,{
+    enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[Uri.file(path.join(__dirname,'media'))]
+  });
+  panel.iconPath=Uri.file(path.join(__dirname,'media','obuolys.png'));
+  const disposing=[];
+  panel.onDidDispose(()=>{
+    panel=undefined;tabs.close(tab);reset();
+    while(disposing.length)disposing.pop().dispose();
+  },null,disposing);
+  panel.onDidChangeViewState(()=>{
+    if(panel?.active)tabs.activateChat(tab);
+    if(!panel?.visible){stop();cancelPush()}
+  },null,disposing);
+  panel.webview.onDidReceiveMessage(m=>void action(m).catch(e=>notify(e.message)),null,disposing);
+  workspace.onDidGrantWorkspaceTrust(()=>state(),null,disposing);
+  workspace.onDidChangeWorkspaceFolders(()=>{reset();state()},null,disposing);
+  window.onDidChangeWindowState(s=>{if(!s.focused)stop()},null,disposing);
+  panel.webview.html=html(panel.webview);
   function stop(){
     capture=undefined;
     clearTimeout(timer);
@@ -91,14 +135,14 @@ function activate(context) {
       }
       if(type==='draft')post({kind:'draft',text:m.text});
       else if(type==='repeat')notify('Neišsiųsta. Pasakyk „patvirtinu siuntimą“ arba „nesiųsk“.');
-      else void action({type,id:pending?.id}).catch(e=>notify(e.message));
+      else void action({type,id:pending?.id,voice:true}).catch(e=>notify(e.message));
     })
   }
   function cancelPush(){pending=undefined;post({kind:'preview',data:null})}
   async function togglePow() {
     project();
-    if(pow)pow='';
-    else {
+    let root='';
+    if(!pow){
       const candidate=vscode.workspace.getConfiguration('poCode').get('powPath')||
         path.resolve(__dirname,'../../../../ponas-obuolys-workflow');
       const picked=await window.showOpenDialog({canSelectFiles:false,canSelectFolders:true,canSelectMany:false,
@@ -106,9 +150,11 @@ function activate(context) {
         defaultUri:ai.validPow(candidate)?Uri.file(candidate):undefined});
       if(!picked)return;
       if(!ai.validPow(picked[0].fsPath))throw Error('Pasirinktame aplanke neradau reikalingų POW komandų.');
-      pow=picked[0].fsPath;
+      root=picked[0].fsPath;
     }
-    await context.workspaceState.update('powRoot',pow);reset();state();
+    await context.workspaceState.update('powRoot',root);
+    tabs.updatePow(root);
+    post({kind:'status',text:root?'POW įjungtas šiame projekte.':'POW išjungtas šiame projekte.'});
   }
   async function actAgent(type,text){
     const cwd=project(),agent=providers[selected];
@@ -130,6 +176,7 @@ function activate(context) {
     if(!text)return;
     if(selected==='gemini')throw Error('Šioje versijoje „Gemini“ veikia per terminalą.');
     const job=controller=new AbortController();
+    const workflow=pow;
     plan=undefined;
     post({kind:'plan',ready:false});
     post({kind:'message',role:'user',text});
@@ -140,7 +187,7 @@ function activate(context) {
       if(controller!==job)return;
       history=[...next,{role:'agent',text:answer}].slice(-12);
       post({kind:'message',role:'agent',text:answer});
-      if(pow&&next.length>=3&&/^\s*#*\s*\**PLANAS\b/i.test(answer)){
+      if(pow&&workflow===pow&&next.length>=3&&/^\s*#*\s*\**PLANAS\b/i.test(answer)){
         plan=answer;post({kind:'plan',ready:true})
       }
     }catch(e){if(!job.signal.aborted)throw e}
@@ -150,13 +197,13 @@ function activate(context) {
     if(!m||typeof m.type!=='string')return;
     const text=typeof m.text==='string'?m.text.trim().slice(0,16000):'';
     switch(m.type){
-      case 'ready':return state();
+      case 'ready':return state(title!=='PO-Code');
       case 'updates':return run('poCode.updateMenu');
-      case 'new':reset();state();return;
+      case 'new':tabs.openChat(selected);return;
       case 'folder':return run('workbench.action.files.openFolder');
-      case 'files':return run('workbench.view.explorer');
-      case 'changes':return run('workbench.view.scm');
-      case 'terminal':project();return run('workbench.action.terminal.toggleTerminal');
+      case 'files':case 'changes':case 'terminal':
+        if(m.type==='terminal'&&firstFolder())project();
+        return run('poCode.toggleView',m.type,!!m.voice);
       case 'trust':return run('workbench.trust.manage');
       case 'micStart':
         if(worker||!panel?.visible)return;
@@ -176,8 +223,18 @@ function activate(context) {
         if(!Object.hasOwn(providers,m.id))return;
         selected=m.id;reset();state();await context.workspaceState.update('agent',selected);return;
       case 'ask':case 'build':case 'approve':case 'login':return actAgent(m.type,m.type==='login'?'':text);
-      case 'abort':controller?.abort();return;
-      case 'commit':project();await run('workbench.view.scm');return run('git.commitStaged');
+      case 'abort':
+        if(!controller)return notify('Šiuo metu nėra vykdomo aptarimo.');
+        controller.abort();
+        return post({kind:'status',text:'Aptarimas sustabdytas.'});
+      case 'commit':{
+        const cwd=project();
+        await run('workbench.view.scm');
+        if(!await git.git(cwd,'diff','--cached','--name-only','-z')){
+          return notify('Nėra paruoštų pakeitimų. Pakeitimų skydelyje pažymėk failus, kuriuos nori įrašyti.');
+        }
+        return run('git.commitStaged');
+      }
       case 'prepare':{
         cancelPush();
         const data=await git.summary(project());
@@ -194,16 +251,6 @@ function activate(context) {
       }
     }
   }
-  context.subscriptions.push(commands.registerCommand('poCode.open',show),
-    commands.registerCommand('poCode.voiceFile',async()=>{
-      const files=await window.showOpenDialog({filters:{WAV:['wav']},canSelectMany:false});
-      if(files){show();listen(files[0].fsPath)}
-    }),
-    workspace.onDidGrantWorkspaceTrust(state),
-    workspace.onDidChangeWorkspaceFolders(()=>{stop();reset();state()}),
-    window.onDidChangeWindowState(s=>{if(!s.focused)stop()}),
-    {dispose:()=>{stop();controller?.abort();panel?.dispose()}}
-  );
-  show();
+  return tab;
 }
 module.exports={activate};

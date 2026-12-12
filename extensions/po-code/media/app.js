@@ -33,6 +33,7 @@ function wave(){
 wave();
 new MutationObserver(wave).observe(document.body,{attributes:true,attributeFilter:['class']});
 const prompt=$('#prompt'),agent=$('#agent'),mic=$('#mic');
+const agentNames=new Map(Array.from(agent.options,opt=>[opt.value,opt.textContent]));
 let info={},preview=null,holding=null,spokenDraft;
 function tell(text,error=false){
  $('#alert').className=error?'error':'';
@@ -49,13 +50,20 @@ function display(m){
  $('#audioStatus').textContent=m.voice?'LIEPA-3 · vietoje':'Trūksta LIEPA-3';
  mic.disabled=!m.voice;
  for(const opt of agent.options){
-   if(!m.agents.includes(opt.value)){opt.disabled=true;opt.textContent=opt.value==='gemini'?'Gemini · nerastas':opt.value+' · nerastas'}
+   const missing=!m.agents.includes(opt.value);
+   const blocked=opt.value==='gemini'&&m.pow;
+   opt.disabled=missing||blocked;
+   opt.textContent=agentNames.get(opt.value)+(missing?' · nerastas':blocked?' · išjunk POW':'');
  }
  agent.value=m.selected;
  $('#ask').hidden=m.selected==='gemini';
  $('#build').hidden=m.pow;
- $('#pow').disabled=m.selected==='gemini'&&!m.pow;
- if(m.selected==='gemini')tell('„Gemini“ naudoja terminalą. Paspaudus „Kurti“, tekstas bus nukopijuotas į iškarpinę.');
+ $('#pow').hidden=m.selected==='gemini'&&!m.pow;
+ if(m.selected==='gemini')tell(m.pow?'Kad galėtum dirbti su „Gemini“, išjunk POW arba pasirink kitą agentą.':'„Gemini“ naudoja terminalą. Paspaudus „Kurti“, tekstas bus nukopijuotas į iškarpinę.');
+ if(m.focus){
+   $('h1').textContent='Naujas pokalbis';
+   prompt.focus();
+ }
 }
 function drawPreview(data){
  preview=data;$('#preview').hidden=!data;
@@ -103,16 +111,16 @@ window.addEventListener('message',({data:m})=>{
  }
 });
 function submit(type){
+ if(!prompt.value.trim()){tell('Įrašyk arba padiktuok užduotį.');prompt.focus();return}
  if(!info.name){send('folder');return}
  if(!info.trusted){send('trust');return}
- if(!prompt.value.trim()){tell('Įrašyk arba padiktuok užduotį.');prompt.focus();return}
  tell('');send(type,{text:prompt.value});
 }
 for(const button of document.querySelectorAll('[data-go]')){
  button.onclick=()=>{tell('');send(button.dataset.go)}
 }
 $('#yes').onclick=()=>{if(preview)send('confirm',{id:preview.id})};
-agent.onchange=()=>send('select',{id:agent.value});
+agent.onchange=()=>{tell('');send('select',{id:agent.value})};
 $('#ask').onclick=()=>submit('ask');
 $('#build').onclick=()=>submit('build');
 prompt.oninput=resize;

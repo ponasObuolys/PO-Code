@@ -1,6 +1,6 @@
 {
 	"nameShort": "PO-Code",
-	"poCodeVersion": "0.3.0",
+	"poCodeVersion": "0.3.1",
 	"nameLong": "PO-Code",
 	"applicationName": "po-code",
 	"dataFolderName": ".po-code",

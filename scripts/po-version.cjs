@@ -65,6 +65,12 @@ function mac() {
 	for (const [k,v] of Object.entries({CFBundleShortVersionString:current,CFBundleVersion:current,CFBundleDisplayName:product.nameShort,CFBundleName:product.nameShort,NSMicrophoneUsageDescription:usage})){
 		plutil('-replace',k,'-string',v,plist);
 	}
+	const entry=path.join(bundle,'Resources/app');
+	fs.mkdirSync(entry,{recursive:true});
+	fs.copyFileSync(path.join(root,'resources/po-code/launcher/development.mjs'),path.join(entry,'development.mjs'));
+	fs.writeFileSync(path.join(entry,'package.json'),JSON.stringify({
+		name:'po-code',productName:'PO-Code',version:current,main:'development.mjs',checkout:root,node:process.execPath
+	},null,2)+'\n');
 	const launcher='.build/PO-Code.app/Contents';
 	for(const folder of ['MacOS','Resources']) fs.mkdirSync(path.join(root,launcher,folder),{recursive:true});
 	write(launcher+'/Info.plist',read('resources/po-code/launcher/Info.plist.in').replaceAll('@VERSION@',current));
