@@ -101,6 +101,25 @@ jobs:
           pnpm run gulp copy-codicons compile-api-proposal-names compile-extension-point-names transpile-extensions compile-extension-media
           node build/next/index.ts bundle --target desktop --out out-po-code --minify --nls
           node extensions/po-code/voice.cjs --install
+      # The 0.3.0 packager expects physical sibling folders, as in an npm install.
+      # Recreate that layout only in the build dependencies, keeping the tag intact.
+      - name: Parengti vietines balso bibliotekas 0.3.0 versijai
+        if: inputs.tag == 'v0.3.0'
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const modules = 'extensions/po-code/node_modules';
+          const voice = fs.realpathSync(path.join(modules, 'sherpa-onnx-node'));
+          const native = 'sherpa-onnx-' + (process.platform === 'win32' ? 'win' : process.platform) + '-' + process.arch;
+          for (const name of ['sherpa-onnx-node', native]) {
+            const src = fs.realpathSync(path.resolve(voice, '..', name));
+            fs.cpSync(src, path.join('.build/po-flat',name), {recursive:true, dereference:true});
+          }
+          fs.renameSync(modules,'.build/po-pnpm');
+          fs.renameSync('.build/po-flat',modules);
+          NODE
       - name: Parengti diegiklį
         run: node scripts/po-package.mjs
       - name: Išpakuoti ir patikrinti MSI

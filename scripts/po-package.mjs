@@ -115,7 +115,9 @@ const po=path.join(app,'extensions/po-code');
 await nodeRuntime(path.join(po,'runtime'));
 const voicePackage='sherpa-onnx-'+(platform==='win32'?'win':platform)+'-'+arch;
 const voiceRoot=fs.realpathSync('extensions/po-code/node_modules/sherpa-onnx-node');
-const nativeRoot=path.resolve(voiceRoot,'..',voicePackage);
+// pnpm links the native dependency to a different directory in its store.
+// Copy the actual binaries so the installer never depends on that store.
+const nativeRoot=fs.realpathSync(path.resolve(voiceRoot,'..',voicePackage));
 for(const [folder,src] of [['sherpa-onnx-node',voiceRoot],[voicePackage,nativeRoot]]){
 	assert.equal(require(path.join(src,'package.json')).version,require('../extensions/po-code/package.json').dependencies['sherpa-onnx-node']);
 	copy(src,path.join(po,'node_modules',folder),file=>path.basename(file)!=='node_modules');
