@@ -2,6 +2,10 @@ name: PO-Code diegikliai
 on:
   workflow_dispatch:
     inputs:
+      tag:
+        description: Leidimo žyma (pvz., v0.3.0)
+        required: true
+        type: string
       platforms:
         description: Pasirink sistemas
         type: choice
@@ -13,7 +17,7 @@ permissions:
 
 jobs:
   package:
-    if: github.repository == 'ponasObuolys/PO-Code' && github.ref_type == 'tag'
+    if: github.repository == 'ponasObuolys/PO-Code' && github.ref == 'refs/heads/po-code'
     name: Diegiklis (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -22,27 +26,62 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
+      TAG: ${{ inputs.tag }}
       NODE_OPTIONS: --max-old-space-size=7000
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
+      - name: Tikrinti leidimo juodraštį
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - name: Tikrinti žymą ir nustatymus
         shell: bash
-        env:
-          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            node scripts/po-version.cjs check "$REF_NAME"
-          else
-            node scripts/po-version.cjs check
-          fi
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$TAG^{commit}")"
+          git log -1 --format='PO-Code %H'
+          node scripts/po-version.cjs check "$TAG"
           node --test extensions/po-code/test/*.test.cjs
       - uses: ./.github/actions/setup-pnpm
+      - name: Patikrinti ir paruošti paieškos modulį
+        shell: bash
+        run: |
+          node <<'NODE'
+          // The pinned @vscode/ripgrep postinstall uses the rate-limited GitHub API by default.
+          // Populate its cache from the official release without exposing a write token to pnpm.
+          const {createHash} = require('node:crypto');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const cache = path.join(require('node:os').tmpdir(), 'vscode-ripgrep-cache-1.17.1');
+          const targets = {
+            'darwin-arm64': ['aarch64-apple-darwin.tar.gz', '2fa16464fd8638588a67c7fc172d3c4b57fbdc65dff366e10b0b0e90734628a6'],
+            'darwin-x64': ['x86_64-apple-darwin.tar.gz', '591c693e80bb444ef1907b2a906feb9c77bcafe1cdf509107cc75dcf0e875bd2'],
+            'linux-x64': ['x86_64-unknown-linux-musl.tar.gz', '4499958bfd5252df3d9e7504127fd448e4a14fbf2805ef4f14baaa1bcf775188'],
+            'win32-x64': ['x86_64-pc-windows-msvc.zip', 'bd28761f4918ea8fcb7a95f636b4422a915d55af268d9805be82d8ce0fdfc823']
+          };
+          async function prepare(target) {
+            const [suffix, expected] = targets[target];
+            const file = 'ripgrep-v15.0.1-' + suffix;
+            const response = await fetch('https://github.com/microsoft/ripgrep-prebuilt/releases/download/v15.0.1/' + file,
+              {signal: AbortSignal.timeout(90000)});
+            if (!response.ok) throw Error(file + ' HTTP ' + response.status);
+            const bytes = Buffer.from(await response.arrayBuffer());
+            if (createHash('sha256').update(bytes).digest('hex') !== expected) throw Error(file + ' – neteisinga kontrolinė suma.');
+            fs.mkdirSync(cache, {recursive:true});
+            fs.writeFileSync(path.join(cache, file), bytes, {flag:'wx'});
+            console.log(file, expected);
+          }
+          prepare(process.platform + '-' + process.arch).catch(err => { console.error(err); process.exitCode = 1; });
+          NODE
       - name: Parengti Linux
         if: runner.os == 'Linux'
         run: |
@@ -59,20 +98,62 @@ jobs:
         shell: bash
         run: |
           pnpm run electron
-          pnpm run gulp transpile-extensions compile-extension-media
+          pnpm run gulp copy-codicons compile-api-proposal-names compile-extension-point-names transpile-extensions compile-extension-media
           node build/next/index.ts bundle --target desktop --out out-po-code --minify --nls
           node extensions/po-code/voice.cjs --install
       - name: Parengti diegiklį
         run: node scripts/po-package.mjs
+      - name: Išpakuoti ir patikrinti MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path ".build/release/$env:TAG/PO-Code-$env:TAG-win32-x64.msi").Path
+          $target = Join-Path $env:RUNNER_TEMP 'test-po'
+          $task = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$target`"" -Wait -PassThru
+          if ($task.ExitCode) { throw "MSI klaida $($task.ExitCode)" }
+          $exe = Get-ChildItem -LiteralPath $target -Recurse -Filter PO-Code.exe -File
+          if (@($exe).Count -ne 1) { throw 'MSI pakete nerasta programa.' }
+          "CHECK_APP=$($exe.DirectoryName)\resources\app" >> $env:GITHUB_ENV
+      - name: Išpakuoti ir patikrinti DEB
+        if: runner.os == 'Linux'
+        run: |
+          dpkg-deb --extract ".build/release/$TAG/PO-Code-$TAG-linux-x64.deb" "$RUNNER_TEMP/test-po"
+          test -x "$RUNNER_TEMP/test-po/opt/po-code/po-code"
+          echo "CHECK_APP=$RUNNER_TEMP/test-po/opt/po-code/resources/app" >> "$GITHUB_ENV"
+      - name: Patikrinti išpakuotą programą ir vietinį kalbos atpažinimą
+        if: runner.os != 'macOS'
+        shell: bash
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const path = require('node:path');
+          const app = process.env.CHECK_APP;
+          const product = require(path.join(app,'product.json'));
+          assert.equal('v' + product.poCodeVersion, process.env.TAG);
+          assert.equal(product.commit, require('node:child_process').execSync('git rev-parse HEAD').toString().trim());
+          const po = path.join(app, 'extensions/po-code');
+          assert.deepEqual(require(path.join(po,'update-channel.json')), require('./extensions/po-code/update-channel.json'));
+          const voice = require(path.join(po,'voice.cjs'));
+          assert(voice.available());
+          const worker = voice.createWorker(null, new Float32Array(16000));
+          const timer = setTimeout(() => worker.kill(), 60000);
+          let result;
+          worker.on('message', data => { result = data; });
+          worker.on('exit', code => {
+            clearTimeout(timer);
+            assert.equal(code,0);
+            assert.equal(typeof result?.text, 'string', result?.error);
+            console.log('PO-Code', product.commit, 'LIEPA-3 OK');
+          });
+          NODE
       - name: Įkelti tik į esamą leidimo juodraštį
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-          files=(.build/release/"$TAG"/PO-Code-"$TAG"-*.*)
-          test "${#files[@]}" = 1
-          test -f "${files[0]}"
-          shasum -a 256 "${files[0]}"
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "${files[0]}"
+          name=$(node -p "'PO-Code-'+process.env.TAG+'-'+process.platform+'-'+process.arch+'.'+({win32:'msi',linux:'deb',darwin:'pkg'})[process.platform]")
+          file=".build/release/$TAG/$name"
+          test -s "$file"
+          node -e "require('node:fs').createReadStream(process.argv[1]).pipe(require('node:crypto').createHash('sha256')).setEncoding('hex').on('data', hash => console.log(hash, process.argv[1]))" "$file"
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$file"

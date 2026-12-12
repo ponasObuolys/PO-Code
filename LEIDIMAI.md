@@ -37,13 +37,13 @@ Paruošus švarią pažymėtos redakcijos kopiją ir [priklausomybes](PO-CODE.md
 
 ```sh
 pnpm run electron
-pnpm run gulp transpile-extensions compile-extension-media
+pnpm run gulp copy-codicons compile-api-proposal-names compile-extension-point-names transpile-extensions compile-extension-media
 node build/next/index.ts bundle --target desktop --out out-po-code --minify --nls
 node extensions/po-code/voice.cjs --install
 node scripts/po-package.mjs
 ```
 
-[Diegiklių scenarijų](.github/workflows/po-package.yml) paleisk jau sukūrus juodraštį, pasirinkęs versijos žymą. Parametras `platforms` leidžia pasirinkti sistemas. Scenarijus įkelia failus tik į juodraštį, esamų paketų neperrašo ir leidimo nepaskelbia. Tikrink, ar su pasirinkta žyma susietas tikslus surinkimo įrašas. Prieš pasirašant atsisiųstus diegiklius palygink su surinkimo žurnaluose nurodytomis SHA-256 sumomis. Bandomasis „Mac“ parašas yra vietinis. Viešam leidimui suplanuok „Apple Developer ID“ parašus, notaro patikrą ir „Windows“ leidėjo parašą.
+[Diegiklių scenarijų](.github/workflows/po-package.yml) paleisk šakoje `po-code` jau sukūręs juodraštį. Lauke `tag` įrašyk žymą (pvz., `v0.3.0`). Scenarijus paima kodą iš nurodytos žymos ir žurnale parodo jo redakciją. Parametras `platforms` leidžia pasirinkti sistemas. Scenarijus įkelia failus tik į juodraštį, esamų paketų neperrašo ir leidimo nepaskelbia. Tikrink, ar su pasirinkta žyma susietas tikslus surinkimo įrašas. Prieš pasirašant atsisiųstus diegiklius palygink su surinkimo žurnaluose nurodytomis SHA-256 sumomis. Bandomasis „Mac“ parašas yra vietinis. Viešam leidimui suplanuok „Apple Developer ID“ parašus, notaro patikrą ir „Windows“ leidėjo parašą.
 
 ### Naujinimų parašas
 

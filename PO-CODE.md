@@ -39,7 +39,7 @@ pnpm run electron
 node scripts/po-version.cjs mac
 # Visose sistemose
 pnpm run build-fast --client-only
-pnpm run gulp transpile-extensions compile-extension-media
+pnpm run gulp copy-codicons compile-api-proposal-names compile-extension-point-names transpile-extensions compile-extension-media
 node extensions/po-code/voice.cjs --install
 node scripts/po-code.cjs
 ```
