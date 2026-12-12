@@ -21,6 +21,7 @@ import { INLSConfiguration } from './vs/nls.js';
 import { NativeParsedArgs } from './vs/platform/environment/common/argv.js';
 
 perf.mark('code/didStartMain');
+app.setName(product.nameShort ?? 'PO-Code');
 
 perf.mark('code/willLoadMainBundle', {
 	// When built, the main bundle is a single JS file with all

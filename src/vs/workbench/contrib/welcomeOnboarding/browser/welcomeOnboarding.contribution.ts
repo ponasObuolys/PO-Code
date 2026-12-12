@@ -3,31 +3,29 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-// Load styles for the remaining onboarding variant.
-import './media/variationA.css';
-
-import { localize2 } from '../../../../nls.js';
-import { Categories } from '../../../../platform/action/common/actionCommonCategories.js';
-import { Action2, registerAction2 } from '../../../../platform/actions/common/actions.js';
+import { Emitter } from '../../../../base/common/event.js';
+import { Disposable } from '../../../../base/common/lifecycle.js';
+import { ICommandService } from '../../../../platform/commands/common/commands.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
-import { ServicesAccessor } from '../../../../platform/instantiation/common/instantiation.js';
 import { IOnboardingService } from '../common/onboardingService.js';
-import { OnboardingVariationA } from './onboardingVariationA.js';
 
-registerSingleton(IOnboardingService, OnboardingVariationA, InstantiationType.Delayed);
+/** PO-Code opens its local work surface without requiring a Copilot account. */
+class ProjectWelcome extends Disposable implements IOnboardingService {
+	declare readonly _serviceBrand: undefined;
+	private readonly dismissed = this._register(new Emitter<void>());
+	readonly onDidDismiss = this.dismissed.event;
 
-registerAction2(class extends Action2 {
-	constructor() {
-		super({
-			id: 'workbench.action.welcomeOnboarding2026',
-			title: localize2('welcomeOnboarding2026', "Welcome Onboarding 2026"),
-			category: Categories.Developer,
-			f1: true,
-		});
+	constructor(@ICommandService private readonly commands: ICommandService) {
+		super();
 	}
 
-	run(accessor: ServicesAccessor): void {
-		const onboardingService = accessor.get(IOnboardingService);
-		onboardingService.show();
+	async show(): Promise<void> {
+		try {
+			await this.commands.executeCommand('poCode.open');
+		} finally {
+			this.dismissed.fire();
+		}
 	}
-});
+}
+
+registerSingleton(IOnboardingService, ProjectWelcome, InstantiationType.Delayed);

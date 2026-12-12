@@ -271,7 +271,7 @@ function getElectron(arch: string): () => NodeJS.ReadWriteStream {
 		};
 
 		return vfs.src('package.json')
-			.pipe(jsonEditor({ name: product.nameShort }))
+			.pipe(jsonEditor({ name: product.nameShort, version: product.poCodeVersion }))
 			.pipe(electron(electronOpts))
 			.pipe(filter(['**', '!**/app/package.json']))
 			.pipe(vfs.dest('.build/electron'));

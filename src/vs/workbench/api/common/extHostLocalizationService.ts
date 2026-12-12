@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { LANGUAGE_DEFAULT } from '../../../base/common/platform.js';
+import { poText } from '../../../poLithuanian.js';
 import { format2 } from '../../../base/common/strings.js';
 import { URI } from '../../../base/common/uri.js';
 import { IExtensionDescription } from '../../../platform/extensions/common/extensions.js';
@@ -19,6 +20,7 @@ export class ExtHostLocalizationService implements ExtHostLocalizationShape {
 	private readonly _proxy: MainThreadLocalizationShape;
 	private readonly currentLanguage: string;
 	private readonly isDefaultLanguage: boolean;
+	private readonly poBuiltins = new Set<string>();
 
 	private readonly bundleCache: Map<string, { contents: { [key: string]: string }; uri: URI }> = new Map();
 
@@ -34,6 +36,9 @@ export class ExtHostLocalizationService implements ExtHostLocalizationShape {
 
 	getMessage(extensionId: string, details: IStringDetails): string {
 		const { message, args, comment } = details;
+		if (this.poBuiltins.has(extensionId)) {
+			return format2(poText(message), args ?? {});
+		}
 		if (this.isDefaultLanguage) {
 			return format2(message, (args ?? {}));
 		}
@@ -58,6 +63,13 @@ export class ExtHostLocalizationService implements ExtHostLocalizationShape {
 	}
 
 	async initializeLocalizedMessages(extension: IExtensionDescription): Promise<void> {
+		if (extension.isBuiltin && extension.publisher === 'vscode') {
+			this.poBuiltins.add(extension.identifier.value);
+			return;
+		}
+		if (extension.identifier.value === 'ponas-obuolys.po-code') {
+			return;
+		}
 		if (this.isDefaultLanguage
 			|| (!extension.l10n && !extension.isBuiltin)
 		) {

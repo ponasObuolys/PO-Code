@@ -18,6 +18,7 @@ import { IExtHostContext } from '../../services/extensions/common/extHostCustome
 import { SerializableObjectWithBuffers } from '../../services/extensions/common/proxyIdentifier.js';
 import * as extHostProtocol from '../common/extHost.protocol.js';
 import { deserializeWebviewMessage, serializeWebviewMessage } from '../common/extHostWebviewMessaging.js';
+import { isPoPanel, PoMicrophone } from './poMicrophone.js';
 
 export class MainThreadWebviews extends Disposable implements extHostProtocol.MainThreadWebviewsShape {
 
@@ -77,9 +78,24 @@ export class MainThreadWebviews extends Disposable implements extHostProtocol.Ma
 
 		disposables.add(webview.onDidClickLink((uri) => this.onDidClickLink(handle, uri)));
 
-		disposables.add(webview.onMessage((message) => {
-			const serialized = serializeWebviewMessage(message.message, options);
+		const forward = (data: unknown) => {
+			const serialized = serializeWebviewMessage(data, options);
 			this._proxy.$onMessage(handle, serialized.message, new SerializableObjectWithBuffers(serialized.buffers));
+		};
+		const microphone = isPoPanel(webview) ? disposables.add(new PoMicrophone(forward)) : undefined;
+		if (microphone) {
+			disposables.add(webview.onDidBlur(() => microphone.dispose()));
+		}
+		disposables.add(webview.onMessage((message) => {
+			if (microphone) {
+				switch (message.message?.type) {
+					case 'micStart': void microphone.begin(); return;
+					case 'micStop': void microphone.finish(); return;
+					case 'micCancel': microphone.dispose(); return;
+					case 'micReady': case 'micAudio': case 'micError': return;
+				}
+			}
+			forward(message.message);
 		}));
 
 		disposables.add(webview.onMissingCsp((extension: ExtensionIdentifier) => this._proxy.$onMissingCsp(handle, extension.value)));

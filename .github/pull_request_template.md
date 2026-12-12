@@ -1,7 +1,8 @@
-<!-- Thank you for submitting a Pull Request. Please:
-* Read our Pull Request guidelines:
-  https://github.com/microsoft/vscode/wiki/How-to-Contribute#pull-requests
-* Associate an issue with the Pull Request.
-* Ensure that the code is up-to-date with the `main` branch.
-* Include a description of the proposed changes and how to test them.
--->
+## Kas ir kodėl keičiasi
+
+## Kaip patikrinta
+
+- [ ] Patikrinau, ar naudotojui rodomi tekstai lietuviški.
+- [ ] Nurodžiau išbandytas sistemas ir likusius apribojimus.
+- [ ] Jei keičiasi elgsena, papildžiau pakeitimų žurnalą.
+- [ ] Į pakeitimus nepateko privatūs failai, prieigos raktai ar garso įrašai.

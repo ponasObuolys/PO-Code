@@ -388,7 +388,7 @@ export class WindowsKeyboardMapper implements IKeyboardMapper {
 	}
 
 	public getUILabelForKeyCode(keyCode: KeyCode): string {
-		return this._getLabelForKeyCode(keyCode);
+		return keyCode === KeyCode.Enter ? '↵' : this._getLabelForKeyCode(keyCode);
 	}
 
 	public getAriaLabelForKeyCode(keyCode: KeyCode): string {

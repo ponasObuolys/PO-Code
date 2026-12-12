@@ -812,7 +812,7 @@ export class MacLinuxKeyboardMapper implements IKeyboardMapper {
 					return '↓';
 			}
 		}
-		return this._scanCodeToLabel[chord.scanCode];
+		return chord.scanCode === ScanCode.Enter ? "↵" : this._scanCodeToLabel[chord.scanCode];
 	}
 
 	public getAriaLabelForScanCodeChord(chord: ScanCodeChord | null): string | null {

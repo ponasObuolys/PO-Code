@@ -7,6 +7,7 @@ import { isObject, isString } from '../../../base/common/types.js';
 import { ILocalizedString } from '../../action/common/action.js';
 import { IExtensionManifest } from '../../extensions/common/extensions.js';
 import { localize } from '../../../nls.js';
+import { poText } from '../../../poLithuanian.js';
 import { ILogger } from '../../log/common/log.js';
 
 export interface ITranslations {
@@ -41,7 +42,8 @@ function replaceNLStrings(logger: ILogger, extensionManifest: IExtensionManifest
 				if (translated === undefined && originalMessages) {
 					translated = originalMessages[messageKey];
 				}
-				const message: string | undefined = typeof translated === 'string' ? translated : translated?.message;
+				const template = typeof translated === 'string' ? translated : translated?.message;
+				const message = template && extensionManifest.publisher === 'vscode' ? poText(template) : template;
 
 				// This branch returns ILocalizedString's instead of Strings so that the Command Palette can contain both the localized and the original value.
 				const original = originalMessages?.[messageKey];

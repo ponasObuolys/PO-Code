@@ -1,0 +1,5 @@
+#!/bin/zsh
+set -eu
+root="${0:A:h:h:h:h:h}"
+export PATH="/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+exec node "$root/scripts/po-code.cjs"

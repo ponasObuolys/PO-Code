@@ -1,0 +1,73 @@
+# PO-Code
+
+Vietinė kūrimo versija, pagrįsta „Code - OSS“ 1.150.0. „PO-Code“ langą kuria integruotas plėtinys [extensions/po-code](extensions/po-code). Programos nustatymai atskirti nuo įprasto „VS Code“. Šiai versijai reikia sukompiliuoto projekto ir „Node.js“.
+
+## Pirmas darbas
+
+1. Atverk projekto aplanką. Jei projektas tavo ir žinai, kas jame yra, patvirtink jo patikimumą. Nežinomus projektus gali naršyti ribotu režimu.
+2. Pasirink „Claude Code“ arba „Codex“. Programa ieško vietinių klientų. Prisijungimui skirtas mygtukas „Agento terminalas“. „PO-Code“ neprašo paskyrų slaptažodžių.
+3. **Aptarti** pateikia tekstą pasirinktam klientui planavimo arba skaitymo režimu. Paskutinės pokalbio žinutės įtraukiamos į kitą užklausą. Keisdamas agentą pradedi naują pokalbį. Pokalbis saugomas lange iki jo uždarymo. **Kurti** atveria interaktyvų agentą terminalo kortelėje su įvesta užduotimi. Užduoties tekstas perduodamas kaip paleidimo argumentas, tad nerašyk jame slaptažodžių ar raktų.
+4. „Gemini“ galima rinktis, kai kompiuteryje yra „agy“ arba „gemini“ vykdomasis failas. Tai pradinis terminalo režimas. Užduotis kopijuojama į iškarpinę, kad galėtum ją įklijuoti kliente.
+5. Uždarytą „PO-Code“ kortelę sugrąžina ⌘⌥P („Mac“) arba Ctrl+Alt+P. Komandų paieškoje taip pat yra „PO-Code: Atverti darbo vietą“.
+
+## Kalbėjimas
+
+Diktavimas veikia be POW. Laikyk mikrofono mygtuką arba Alt ir tarpą, kol kalbi. „Mac“ klavišas Alt vadinamas Option. Palauk, kol pasirodys „Klausau“. Atleidus mygtuką iki minutės trukmės frazė atpažįstama vietoje. Praradus lango fokusą įrašymas atšaukiamas. Pirmą kartą sistema gali prašyti leidimo naudoti mikrofoną. „Mac“ kompiuteryje paleisk per „PO-Code.app“. Leidimo šiai versijai turi prašyti „PO-Code“. Jei atveriant leidimų langą įrašymas nutrūko, suteikęs leidimą dar kartą nuspausk mikrofono mygtuką.
+
+Galimos komandos „Atidaryk projektą“, „Parodyk failus“, „Parodyk pakeitimus“, „Atidaryk terminalą“ ir „Parodyk siuntimo santrauką“. Kitas tekstas įterpiamas į užduoties lauką. Tekstas perduodamas AI klientui tik pateikus užduotį. Balso modulio internetinio atpažinimo šioje versijoje nėra.
+
+Padiktavęs užduotį, patikrink juodraštį. Atskirai pasakyk „Aptark užduotį“, kad perduotum jo tekstą „Claude Code“ arba „Codex“. „Sustabdyk aptarimą“ nutraukia užklausą. „Patvirtinu planą“ pradeda darbą tik tada, kai jau rodomas POW plano patvirtinimo mygtukas ir užduoties laukas tuščias.
+
+Be mikrofono galima išbandyti per F1 pasirinkus „PO-Code: Atpažinti lietuvišką WAV įrašą“. Iki 16 MB ir 60 sekundžių trukmės WAV garso failo tekstas įrašomas kaip juodraštis. Failo komandos nevykdomos.
+
+Naudojamas [VDU „LIEPA-3“ Zipformer-CTC v01](https://huggingface.co/vdu-liepa3/liepa3.zipformer-ctc.v01), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Vietiniame modelio kataloge laikomi nepakeisti „model.int8.onnx“ ir „tokens.txt“. Atpažinimą vykdo „sherpa-onnx“, garsą įrašo pats „PO-Code“ langas. Vietinis atpažinimo procesas nevaldo mikrofono.
+
+## POW ir pakeitimai
+
+POW mygtukas leidžia pasirinkti savo „ponas-obuolys-workflow“ katalogą patikimam projektui. Tame pačiame projekte pakartotinis paspaudimas išjungia integraciją. Tai pradinė vietinė aktyvacija. Privatūs POW failai neplatinami kartu. POW režimu agento prašoma naudoti reikalavimų rengimo instrukcijas, klausti po vieną klausimą ir pateikti planą. Planui prasidėjus žodžiu „PLANAS“ po patikslinimo pasirodo mygtukas „Patvirtinti planą ir kurti“. Vykdymas tęsiamas agento terminale. Tai dar negarantuoja, kad projekte įdiegtos visos POW patikros.
+
+Pakeitimų skydelyje pažymėk failus, kuriuos nori įrašyti. „Įrašyti pakeitimus“ sukuria vietinį įrašą. Siuntimo mygtukas parodo įrašus, failus, „GitHub“ saugyklą ir tikslinę šaką pagal vietinę šakos kopiją. Jei jos nėra, peržiūroje pateikiama visa istorija. Patvirtink mygtuku arba pasakyk „Patvirtinu siuntimą“. Atšaukti galima mygtuku „Nesiųsti“ arba pasakius „Dar nesiųsk“. Pasikeitus peržiūrėtiems įrašams arba šakai reikės naujo patvirtinimo. Ši apsauga taikoma „PO-Code“ mygtukui ir balso komandai. Atskiri terminalo, kitų redaktoriaus komandų ar agentų veiksmai jos nepereina.
+
+## Surinkimas
+
+Pradėk šiame kataloge. Reikalinga „Node.js“ 24 versija, ne senesnė nei nurodyta [nvmrc](.nvmrc), ir „pnpm“ iš [package.json](package.json). Naudok [oficialias platformos paruošimo instrukcijas](https://github.com/microsoft/vscode/wiki/How-to-Contribute#prerequisites).
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run electron
+# Tik „macOS“ sistemoje
+node scripts/po-version.cjs mac
+# Visose sistemose
+pnpm run build-fast --client-only
+pnpm run gulp transpile-extensions compile-extension-media
+node extensions/po-code/voice.cjs --install
+node scripts/po-code.cjs
+```
+
+Balso modelis atsisiunčiamas į `.build/liepa`, jo failų SHA-256 sumos tikrinamos. Profilis kuriamas `.build/po-profile`. Galima paleisti su vienu projekto keliu kaip argumentu. „Mac“ kompiuteryje komanda `node scripts/po-version.cjs mac` parengia paleidiklį `.build/PO-Code.app`. Jis veikia savo vietoje, kol yra sukompiliuotas projektas.
+
+```sh
+node --test extensions/po-code/test/project.test.cjs extensions/po-code/test/release.test.cjs extensions/po-code/test/updates.test.cjs
+```
+
+Garso testams aplinkos kintamajame `PO_TEST_WAV` nurodyk absoliutų 16 kHz vieno kanalo WAV kelią su fraze „Parodyk pakeitimus. Atidaryk failus.“. Be jo trys garso testai praleidžiami. Testai tikrina siuntimo ir naujinimų logiką nesiųsdami duomenų į „GitHub“.
+
+Kai modelis įdiegtas ir nustatytas `PO_TEST_WAV`, komanda `node scripts/po-smoke.cjs` atveria atskirą bandomąjį langą. Ji tikrina pavadinimą, lietuviškus mygtukus, naujinimų meniu, diktavimą ir atmestą leidimą. Naudojamas imituotas mikrofonas. Bandymo metu palik langą aktyvų. Ekrano nuotraukas ir bandomąjį profilį rasi komandos išvestyje nurodytame `.build` poaplankyje.
+
+## Versijos
+
+[Leidimų tvarka](LEIDIMAI.md) · [Pakeitimų žurnalas](CHANGELOG.md) · [Vertimų ir komponentų šaltiniai](resources/po-code/NOTICE.md)
+
+## Naujinimai
+
+Spustelėk **PO-Code** pavadinimą prie versijos numerio. Gali iškart ieškoti naujinimų arba įjungti ir išjungti automatinę patikrą. Tos pačios parinktys pasiekiamos per F1 komandomis „PO-Code: Ieškoti naujinimų“ ir „PO-Code: Naujinimų nuostatos“.
+
+Kai prijungtas leidimų šaltinis, programa kartą per parą tikrina, ar yra naujesnė versija. Ji patikrina leidimo parašą ir pasiūlo rinktis „Atsisiųsti ir diegti“ arba „Vėliau“. Prieš atverdama sistemos diegimo programą, patikrina atsisiųsto failo dydį ir kontrolinę sumą. Išjungus automatinę patikrą lieka rankinė paieška.
+
+Vietinė 0.2.0 versija dar neturi leidimų saugyklos adreso ir viešojo rakto. Ji dėl naujinimų nesijungia prie tinklo. [Prijungimo tvarka](LEIDIMAI.md#automatiniai-naujinimai).
+
+## Būsena
+
+Bandyta „macOS“ su „Apple Silicon“. Dar reikia patikrinti „Windows“, „Linux“, įrašymą tikru mikrofonu, tiesioginius AI atsakymus ir visą POW eigą, įskaitant patikrų galiojimą. Sąsajos vertimai parengti ranka ir automatiniu būdu. Dar reikia peržiūrėti retesnius pranešimus. Operacinės sistemos langai, kitų gamintojų programų išvestis, projektų failų vardai ir šakos išlaiko savo kalbą. Platinimui dar reikia pasirašytų diegimo paketų, prijungto leidimų šaltinio ir naujinimo iš ankstesnės versijos bandymo.
+
+Programos personažas yra naudotojo pateiktas „Ponas Obuolys“ logotipas. „Mac“ komanda `node scripts/po-icons.cjs` parengia ICNS, ICO ir sąsajos PNG iš [originalo](resources/linux/code.png).

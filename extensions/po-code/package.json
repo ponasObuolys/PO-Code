@@ -1,0 +1,70 @@
+{
+  "name": "po-code",
+  "displayName": "PO-Code",
+  "icon": "media/obuolys.png",
+  "description": "Lietuviška projekto darbo vieta",
+  "publisher": "ponas-obuolys",
+  "version": "0.2.0",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./main.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "poCode.checkUpdates",
+        "title": "PO-Code: Ieškoti naujinimų"
+      },
+      {
+        "command": "poCode.updateMenu",
+        "title": "PO-Code: Naujinimų nuostatos"
+      },
+      {
+        "command": "poCode.open",
+        "title": "PO-Code: Atverti darbo vietą"
+      },
+      {
+        "command": "poCode.voiceFile",
+        "title": "PO-Code: Atpažinti lietuvišką WAV įrašą"
+      }
+    ],
+    "keybindings": [
+      {
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p",
+        "command": "poCode.open"
+      }
+    ],
+    "configuration": {
+      "title": "PO-Code",
+      "properties": {
+        "poCode.automaticUpdates": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Automatiškai ieškoti pasirašytų „PO-Code“ naujinimų kartą per parą. Prieš diegiant bus prašoma patvirtinimo."
+        },
+        "poCode.powPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Vietinis Ponas Obuolys Workflow aplankas."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "1.13.8"
+  }
+}

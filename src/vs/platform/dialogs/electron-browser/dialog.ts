@@ -26,6 +26,11 @@ export function createNativeAboutDialogDetails(productService: IProductService, 
 	const copilotSdkVersion = formatCopilotVersion(productService.copilotVersions?.sdk);
 
 	const getDetails = (useAgo: boolean): string => {
+		if (productService.poCodeVersion) {
+			return localize('poCodeAbout', "PO-Code version: {0}\nCode - OSS: {1}\nRevision: {2}\nSystem: {3}",
+				productService.poCodeVersion, productService.version, productService.commit || localize('poLocal', "Local build"),
+				`${osProps.type} ${osProps.arch} ${osProps.release}`);
+		}
 		return localize({ key: 'aboutDetail', comment: ['Electron, Chromium, Node.js, V8 and Copilot are product names that need no translation'] },
 			"Version: {0}\nCommit: {1}\nDate: {2}\nElectron: {3}\nElectronBuildId: {4}\nChromium: {5}\nNode.js: {6}\nV8: {7}\n@github/copilot: {8}\n@microsoft/copilot-sdk: {9}\nOS: {10}",
 			version,

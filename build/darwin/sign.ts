@@ -34,11 +34,11 @@ function getKeychainPath(tempDir: string): string {
  * Usage descriptions shown by macOS when the app requests access to protected resources.
  */
 const infoPlistUsageDescriptions: Record<string, string> = {
-	NSAppleEventsUsageDescription: 'An application in Visual Studio Code wants to use AppleScript.',
-	NSMicrophoneUsageDescription: 'An application in Visual Studio Code wants to use the Microphone.',
-	NSCameraUsageDescription: 'An application in Visual Studio Code wants to use the Camera.',
-	NSAudioCaptureUsageDescription: 'An application in Visual Studio Code wants to use Audio Capture.',
-	NSLocalNetworkUsageDescription: 'The app uses your local network for DNS resolution and to connect to locally running services.',
+	NSAppleEventsUsageDescription: '„PO-Code“ prašo leisti naudoti „AppleScript“.',
+	NSMicrophoneUsageDescription: '„PO-Code“ naudoja mikrofoną diktavimui ir balso komandoms. Kalba atpažįstama šiame kompiuteryje.',
+	NSCameraUsageDescription: '„PO-Code“ prašo leisti naudoti kamerą.',
+	NSAudioCaptureUsageDescription: '„PO-Code“ prašo leisti įrašyti sistemos garsą.',
+	NSLocalNetworkUsageDescription: '„PO-Code“ naudoja vietinį tinklą adresams nustatyti ir ryšiui su vietinėmis paslaugomis.',
 };
 
 /**

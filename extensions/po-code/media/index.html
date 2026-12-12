@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src {{source}}; script-src 'nonce-{{nonce}}'; img-src {{source}};">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="{{css}}">
+<title>PO-Code</title>
+</head>
+<body>
+<header>
+ <button class="brand" data-go="updates" title="Versija ir naujinimai" aria-label="PO-Code {{version}}. Naujinimų nuostatos"><img src="{{logo}}" alt="" width="34" height="34">PO-Code<small>{{version}}</small></button>
+ <button data-go="folder" id="project" title="Atverti kitą projektą"><i data-icon="folder"></i><span>Atverti aplanką</span></button>
+ <nav>
+ <button data-go="files" title="Failai" aria-label="Failai"><i data-icon="files"></i><span>Failai</span></button>
+ <button data-go="changes" title="Pakeitimai" aria-label="Pakeitimai"><i data-icon="git"></i><span>Pakeitimai</span></button>
+ <button data-go="terminal" title="Terminalas" aria-label="Terminalas"><i data-icon="terminal"></i><span>Terminalas</span></button>
+ <button data-go="new" title="Naujas pokalbis" aria-label="Naujas pokalbis"><i data-icon="plus"></i></button>
+ </nav>
+</header>
+<main>
+ <section id="welcome">
+  <canvas width="1000" height="340" aria-hidden="true"></canvas>
+  <h1>Ką šiandien kursime?</h1>
+  <p id="subtitle">Aprašyk idėją arba diktuok lietuviškai.</p>
+  <button id="open" class="primary" data-go="folder"><i data-icon="folder"></i>Atverti projekto aplanką</button>
+  <button id="trust" data-go="trust" hidden>Patikrinti projekto patikimumą</button>
+ </section>
+ <section id="messages" aria-live="polite"></section>
+ <section id="preview" hidden>
+   <div class="cap"><i data-icon="git"></i> Siuntimas į „GitHub“</div>
+   <h2 id="destination"></h2>
+   <p id="scope"></p><pre id="commits"></pre><pre id="paths"></pre>
+   <p>Patvirtink mygtuku arba laikyk mikrofoną ir pasakyk „Patvirtinu siuntimą“.</p>
+   <div class="row"><button id="yes" class="primary">Patvirtinti siuntimą</button><button data-go="cancel">Nesiųsti</button></div>
+ </section>
+</main>
+<footer>
+ <div id="work" role="status" hidden><span></span><button data-go="abort">Sustabdyti</button></div>
+ <div id="alert" role="status" hidden></div>
+ <button data-go="approve" id="approve" class="primary" hidden>Patvirtinti planą ir kurti <i data-icon="right"></i></button>
+ <div id="composer">
+   <textarea id="prompt" rows="2" maxlength="16000" aria-label="Užduotis agentui" placeholder="Ką norėtum sukurti ar pakeisti?"></textarea>
+   <div class="row">
+    <select aria-label="Pasirink agentą" id="agent">
+      <option value="claude">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini</option>
+    </select>
+    <button id="pow" data-go="pow" aria-pressed="false" title="Aktyvuoti arba išjungti „Ponas Obuolys Workflow“ šiame projekte"><i data-icon="pow"></i>POW</button>
+    <span class="space"></span>
+    <button id="mic" aria-label="Laikyk ir kalbėk" title="Laikyk ir kalbėk (Alt + tarpas)"><i data-icon="mic"></i></button>
+    <button id="ask" title="Aptarti nekeičiant failų (↵)" class="primary">Aptarti<i data-icon="up"></i></button>
+    <button id="build" title="Pradėti užduotį interaktyviame agento terminale">Kurti<i data-icon="terminal"></i></button>
+   </div>
+ </div>
+ <div class="below">
+  <span id="local"><i data-icon="lock"></i><span id="audioStatus">LIEPA-3 · vietoje</span></span>
+  <button data-go="login" title="Atverti agento terminalą arba prisijungti">Agento terminalas</button>
+  <span class="space"></span>
+  <button data-go="commit" title="Įrašyti paruoštus pakeitimus vietinėje saugykloje">Įrašyti pakeitimus</button>
+  <button data-go="prepare" title="Peržiūrėti įrašus ir šaką prieš siunčiant">Siųsti į „GitHub“<i data-icon="up"></i></button>
+ </div>
+</footer>
+<script nonce="{{nonce}}" src="{{js}}"></script>
+</body></html>

@@ -1,0 +1,70 @@
+name: PO-Code
+on:
+  pull_request:
+  push:
+    branches: [main, po-code, 'release/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Patikros (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Tikrinti programos versiją
+        run: node scripts/po-version.cjs check
+      - name: Tikrinti leidimo žymą
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: node scripts/po-version.cjs check "$TAG"
+      - name: Tikrinti veikimą ir lietuvišką sąsają
+        run: node --test extensions/po-code/test/project.test.cjs extensions/po-code/test/release.test.cjs extensions/po-code/test/updates.test.cjs
+
+  draft:
+    name: Parengti leidimo juodraštį
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Paruošti ir patikrinti pirminio kodo archyvą
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git show-ref --verify "refs/tags/$TAG"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/po-version.cjs release "$TAG"
+          cd ".build/release/$TAG"
+          sha256sum --check SHA256SUMS.txt
+      - name: Sukurti nepublikuotą leidimą
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          dir=".build/release/$TAG"
+          gh release create "$TAG" --verify-tag --draft --title "PO-Code $TAG" \
+            --notes-file "$dir/leidimas.md" "$dir/PO-Code-$TAG-source.zip" "$dir/SHA256SUMS.txt"

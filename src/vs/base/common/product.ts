@@ -121,6 +121,7 @@ export interface IDictationRuntimeProductConfig {
 }
 
 export interface IProductConfiguration {
+	readonly poCodeVersion?: string;
 	readonly version: string;
 	readonly date?: string;
 	readonly quality?: string;

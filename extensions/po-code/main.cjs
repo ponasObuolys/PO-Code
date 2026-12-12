@@ -1,0 +1,209 @@
+'use strict';
+const vscode = require('vscode');
+const fs = require('node:fs');
+const path = require('node:path');
+const {randomBytes} = require('node:crypto');
+const voice = require('./voice.cjs');
+const git = require('./git.cjs');
+const ai = require('./agents.cjs');
+const {window,workspace,commands,Uri}=vscode;
+const run=(id,...args)=>commands.executeCommand(id,...args);
+const firstFolder=()=>workspace.workspaceFolders?.[0]?.uri;
+function project() {
+  const location=firstFolder();
+  if(!location||location.scheme!=='file')throw Error('Pirma atverk vietinį projekto aplanką.');
+  if(!workspace.isTrusted)throw Error('Patikrink aplanko turinį ir patvirtink projekto patikimumą.');
+  return location.fsPath;
+}
+function html(view) {
+  const nonce=randomBytes(18).toString('hex');
+  const resource=file=>view.asWebviewUri(Uri.file(path.join(__dirname,'media',file))).toString();
+  return fs.readFileSync(path.join(__dirname,'media','index.html'),'utf8')
+    .replaceAll('{{nonce}}',nonce).replaceAll('{{source}}',view.cspSource)
+    .replaceAll('{{version}}',require('./package.json').version)
+    .replace('{{logo}}',resource('obuolys.png')).replace('{{css}}',resource('style.css')).replace('{{js}}',resource('app.js'));
+}
+function activate(context) {
+  require('./updates.cjs').registerUpdates(vscode,context);
+  const providers=ai.discover();
+  let capture,panel,worker,timer,pending,controller,plan;
+  let pow=context.workspaceState.get('powRoot','');
+  let selected=context.workspaceState.get('agent','claude');
+  if(!providers[selected])selected=Object.keys(providers)[0]||'claude';
+  let history=[];
+  const post=data=>panel?.webview.postMessage(data);
+  const notify=text=>post({kind:'error',text});
+  function reset(){
+    stop();
+    controller?.abort();controller=undefined;
+    pending=plan=undefined;history=[];post({kind:'reset'});
+  }
+  function state(){
+    post({kind:'state',name:firstFolder()?path.basename(firstFolder().fsPath):'',trusted:workspace.isTrusted,
+      agents:Object.keys(providers),selected,pow:!!pow,voice:voice.available()});
+  }
+  function show(){
+    if(panel){panel.reveal();return;}
+    panel=window.createWebviewPanel('poCode','PO-Code',vscode.ViewColumn.One,{
+      enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[Uri.file(path.join(__dirname,'media'))]
+    });
+    panel.iconPath=Uri.file(path.join(__dirname,'media','obuolys.png'));
+    const disposing=[];
+    panel.onDidDispose(()=>{
+      panel=undefined;stop();reset();
+      while(disposing.length)disposing.pop().dispose();
+    },null,disposing);
+    panel.onDidChangeViewState(()=>{if(!panel?.visible){stop();cancelPush()}},null,disposing);
+    panel.webview.onDidReceiveMessage(m=>void action(m).catch(e=>notify(e.message)),null,disposing);
+    panel.webview.html=html(panel.webview);
+  }
+  function stop(){
+    capture=undefined;
+    clearTimeout(timer);
+    worker?.kill();
+    worker=undefined;
+    post({kind:'mic',text:''});
+  }
+  function listen(file,recording,samples) {
+    if(worker)return;
+    if(!voice.available())throw Error('Trūksta LIEPA-3 modelio. Žr. diegimo aprašą.');
+    const reviewId=recording?.reviewId,reviewPlan=recording?.reviewPlan;
+    // Sherpa's native wave reader uses external buffers, unavailable in Electron.
+    const child=voice.createWorker(file,samples);
+    worker=child;
+    post({kind:'mic',text:'Atpažįstu vietoje…'});
+    timer=setTimeout(()=>{if(worker===child){stop();notify('Įrašas sustabdytas. Bandyk trumpesnę frazę.')}},70000);
+    function done(){
+      if(worker!==child)return false;
+      clearTimeout(timer);worker=undefined;post({kind:'mic',text:''});return true
+    }
+    child.on('error',()=>{if(done())notify('Nepavyko paleisti vietinio kalbos atpažinimo modulio.')});
+    child.on('exit',()=>{if(done())notify('Nepavyko paleisti vietinio kalbos atpažinimo modulio.')});
+    child.on('message',m=>{
+      if(worker!==child)return;
+      if(!done())return;
+      if(m.error||!m.text)return notify(m.error?'Nepavyko apdoroti garso. Patikrink įrašą ir „LIEPA-3“ modelį.':'Kalbos neatpažinau. Bandyk dar kartą.');
+      if(!file&&reviewId!==pending?.id)return notify('Pasikeitė siuntimo peržiūra. Pakartok komandą.');
+      const type=file?'draft':voice.command(m.text,!!reviewId,!!reviewPlan);
+      if(type==='approve'||type==='discuss'){
+        if(!panel?.visible||reviewPlan!==plan)return notify('Pokalbis pasikeitė. Pakartok komandą.');
+        return post({kind:'voiceAction',type});
+      }
+      if(type==='draft')post({kind:'draft',text:m.text});
+      else if(type==='repeat')notify('Neišsiųsta. Pasakyk „patvirtinu siuntimą“ arba „nesiųsk“.');
+      else void action({type,id:pending?.id}).catch(e=>notify(e.message));
+    })
+  }
+  function cancelPush(){pending=undefined;post({kind:'preview',data:null})}
+  async function togglePow() {
+    project();
+    if(pow)pow='';
+    else {
+      const candidate=vscode.workspace.getConfiguration('poCode').get('powPath')||
+        path.resolve(__dirname,'../../../../ponas-obuolys-workflow');
+      const picked=await window.showOpenDialog({canSelectFiles:false,canSelectFolders:true,canSelectMany:false,
+        title:'Pasirink patikimą „Ponas Obuolys Workflow“ katalogą',openLabel:'Aktyvuoti POW',
+        defaultUri:ai.validPow(candidate)?Uri.file(candidate):undefined});
+      if(!picked)return;
+      if(!ai.validPow(picked[0].fsPath))throw Error('Pasirinktame aplanke neradau reikalingų POW komandų.');
+      pow=picked[0].fsPath;
+    }
+    await context.workspaceState.update('powRoot',pow);reset();state();
+  }
+  async function actAgent(type,text){
+    const cwd=project(),agent=providers[selected];
+    if(selected==='gemini'&&pow&&type!=='login')throw Error('POW veikia su „Claude Code“ ir „Codex“. Pasirink vieną jų arba išjunk POW.');
+    if(!agent)throw Error('Agentas nerastas. Patikrink, ar jis įdiegtas ir pasiekiamas terminale.');
+    if(controller)throw Error('Pirma sustabdyk vykdomą užduotį.');
+    if(pow&&!ai.validPow(pow))throw Error('POW katalogas nepasiekiamas. Prijunk jį iš naujo.');
+    if(type==='approve'){
+      if(!plan||!pow)throw Error('Pirma sulauk POW plano.');
+      text='Patvirtintas planas. Taikyk POW iš '+pow+' ir įgyvendink tik šį planą.\n'+plan;
+      plan=undefined;post({kind:'plan',ready:false});
+    }else if(type==='build'&&pow)throw Error('Kai POW aktyvus, pirma aptark ir patvirtink planą.');
+    if(type==='login'||type==='build'||type==='approve'){
+      if(selected==='gemini'&&text){await vscode.env.clipboard.writeText(text);window.showInformationMessage('Užduotis nukopijuota. Įklijuok ją į „Gemini“ terminalą.');}
+      const args=ai.terminalArgs(agent,selected==='gemini'?'':text,pow);
+      const terminal=window.createTerminal({name:agent.title,cwd,shellPath:agent.file,shellArgs:args,location:vscode.TerminalLocation.Editor});
+      terminal.show();return;
+    }
+    if(!text)return;
+    if(selected==='gemini')throw Error('Šioje versijoje „Gemini“ veikia per terminalą.');
+    const job=controller=new AbortController();
+    plan=undefined;
+    post({kind:'plan',ready:false});
+    post({kind:'message',role:'user',text});
+    post({kind:'work',text:pow?'Ruošiu POW klausimus…':'Laukiu atsakymo…'});
+    const next=[...history,{role:'user',text}];
+    try{
+      const answer=await ai.ask(agent,cwd,next,pow,job.signal,status=>{if(controller===job)post({kind:'work',text:status})});
+      if(controller!==job)return;
+      history=[...next,{role:'agent',text:answer}].slice(-12);
+      post({kind:'message',role:'agent',text:answer});
+      if(pow&&next.length>=3&&/^\s*#*\s*\**PLANAS\b/i.test(answer)){
+        plan=answer;post({kind:'plan',ready:true})
+      }
+    }catch(e){if(!job.signal.aborted)throw e}
+    finally{if(controller===job){controller=undefined;post({kind:'work',text:''})}}
+  }
+  async function action(m){
+    if(!m||typeof m.type!=='string')return;
+    const text=typeof m.text==='string'?m.text.trim().slice(0,16000):'';
+    switch(m.type){
+      case 'ready':return state();
+      case 'updates':return run('poCode.updateMenu');
+      case 'new':reset();state();return;
+      case 'folder':return run('workbench.action.files.openFolder');
+      case 'files':return run('workbench.view.explorer');
+      case 'changes':return run('workbench.view.scm');
+      case 'terminal':project();return run('workbench.action.terminal.toggleTerminal');
+      case 'trust':return run('workbench.trust.manage');
+      case 'micStart':
+        if(worker||!panel?.visible)return;
+        capture={reviewId:pending?.id,reviewPlan:plan};
+        return post({kind:'mic',text:'Ruošiu mikrofoną…'});
+      case 'micReady':if(capture)post({kind:'mic',text:'Klausau…'});return;
+      case 'micCancel':case 'micStop':if(capture)stop();return;
+      case 'micError':stop();return notify(text);
+      case 'micAudio':{
+        if(!capture||worker||!panel?.visible)return;
+        const recording=capture;
+        capture=undefined;
+        return listen(undefined,recording,m.samples);
+      }
+      case 'pow':return togglePow();
+      case 'select':
+        if(!Object.hasOwn(providers,m.id))return;
+        selected=m.id;reset();state();await context.workspaceState.update('agent',selected);return;
+      case 'ask':case 'build':case 'approve':case 'login':return actAgent(m.type,m.type==='login'?'':text);
+      case 'abort':controller?.abort();return;
+      case 'commit':project();await run('workbench.view.scm');return run('git.commitStaged');
+      case 'prepare':{
+        cancelPush();
+        const data=await git.summary(project());
+        if(!panel?.visible)return;
+        pending=data;post({kind:'preview',data});return
+      }
+      case 'cancel':cancelPush();return;
+      case 'confirm':{
+        if(!pending||!panel?.visible||pending.id!==m.id)return;
+        const id=pending.id;cancelPush();
+        post({kind:'status',text:'Siunčiu į „GitHub“…'});
+        await git.push(project(),id);
+        post({kind:'status',text:'Pakeitimai išsiųsti į „GitHub“.'});return
+      }
+    }
+  }
+  context.subscriptions.push(commands.registerCommand('poCode.open',show),
+    commands.registerCommand('poCode.voiceFile',async()=>{
+      const files=await window.showOpenDialog({filters:{WAV:['wav']},canSelectMany:false});
+      if(files){show();listen(files[0].fsPath)}
+    }),
+    workspace.onDidGrantWorkspaceTrust(state),
+    workspace.onDidChangeWorkspaceFolders(()=>{stop();reset();state()}),
+    window.onDidChangeWindowState(s=>{if(!s.focused)stop()}),
+    {dispose:()=>{stop();controller?.abort();panel?.dispose()}}
+  );
+  show();
+}
+module.exports={activate};

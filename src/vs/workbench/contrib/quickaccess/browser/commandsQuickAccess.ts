@@ -81,7 +81,7 @@ export class CommandsQuickAccessProvider extends AbstractEditorCommandsQuickAcce
 		@IChatAgentService private readonly chatAgentService: IChatAgentService,
 	) {
 		super({
-			showAlias: !Language.isDefaultVariant(),
+			showAlias: !Language.isDefaultVariant() && Language.value() !== 'lt',
 			noResultsPick: () => ({
 				label: localize('noCommandResults', "No matching commands"),
 				commandId: ''

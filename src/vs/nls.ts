@@ -3,6 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { poText } from './poLithuanian.js';
+
 export function getNLSMessages(): string[] {
 	return globalThis._VSCODE_NLS_MESSAGES;
 }
@@ -85,9 +87,9 @@ export function localize(key: string, message: string, ...args: (string | number
  */
 export function localize(data: ILocalizeInfo | string /* | number when built */, message: string /* | null when built */, ...args: (string | number | boolean | undefined | null)[]): string {
 	if (typeof data === 'number') {
-		return _format(lookupMessage(data, message), args);
+		return _format(poText(lookupMessage(data, message)), args);
 	}
-	return _format(message, args);
+	return _format(poText(message), args);
 }
 
 /**
@@ -147,11 +149,11 @@ export function localize2(data: ILocalizeInfo | string /* | number when built */
 		message = originalMessage;
 	}
 
-	const value = _format(message, args);
+	const value = _format(poText(message), args);
 
 	return {
 		value,
-		original: originalMessage === message ? value : _format(originalMessage, args)
+		original: _format(originalMessage ?? message, args)
 	};
 }
 
