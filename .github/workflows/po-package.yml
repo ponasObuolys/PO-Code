@@ -1,0 +1,78 @@
+name: PO-Code diegikliai
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Pasirink sistemas
+        type: choice
+        default: all
+        options: [all, windows-linux, windows, linux, macos]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    if: github.repository == 'ponasObuolys/PO-Code' && github.ref_type == 'tag'
+    name: Diegiklis (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.platforms == 'windows-linux' && '["windows-latest","ubuntu-24.04"]' || inputs.platforms == 'windows' && '["windows-latest"]' || inputs.platforms == 'linux' && '["ubuntu-24.04"]' || inputs.platforms == 'macos' && '["macos-latest"]' || '["windows-latest","ubuntu-24.04","macos-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=7000
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Tikrinti žymą ir nustatymus
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            node scripts/po-version.cjs check "$REF_NAME"
+          else
+            node scripts/po-version.cjs check
+          fi
+          node --test extensions/po-code/test/*.test.cjs
+      - uses: ./.github/actions/setup-pnpm
+      - name: Parengti Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbfile-dev libsecret-1-dev libkrb5-dev libgtk-3-dev libgbm-dev
+      - name: Parengti Windows
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          pnpm run preinstall
+      - name: Įdiegti priklausomybes
+        run: pnpm install --frozen-lockfile
+      - name: Surinkti programą
+        shell: bash
+        run: |
+          pnpm run electron
+          pnpm run gulp transpile-extensions compile-extension-media
+          node build/next/index.ts bundle --target desktop --out out-po-code --minify --nls
+          node extensions/po-code/voice.cjs --install
+      - name: Parengti diegiklį
+        run: node scripts/po-package.mjs
+      - name: Įkelti tik į esamą leidimo juodraštį
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          files=(.build/release/"$TAG"/PO-Code-"$TAG"-*.*)
+          test "${#files[@]}" = 1
+          test -f "${files[0]}"
+          shasum -a 256 "${files[0]}"
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "${files[0]}"

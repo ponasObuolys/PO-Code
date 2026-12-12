@@ -1,0 +1,22 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="PO-Code" Manufacturer="Ponas Obuolys" Version="$(var.Version)"
+           Scope="perMachine" UpgradeCode="FCA4D641-7B7B-424F-B47F-8CB706EBF653">
+    <MajorUpgrade DowngradeErrorMessage="Šiame kompiuteryje jau įdiegta naujesnė „PO-Code“ versija."/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
+    <Icon Id="AppIcon" SourceFile="resources\win32\code.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="AppIcon"/>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PO-Code"/>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="809D7F2B-A7A7-43CF-9DD9-354C54E531C2">
+        <Shortcut Id="POCodeShortcut" Name="PO-Code" Target="[INSTALLFOLDER]PO-Code.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon"/>
+        <RegistryValue Root="HKLM" Key="Software\PonasObuolys\PO-Code" Name="Installed" Type="integer" Value="1" KeyPath="yes"/>
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Program" Title="PO-Code">
+      <Files Directory="INSTALLFOLDER" Include="$(var.Files)\**"/>
+      <ComponentRef Id="StartMenu"/>
+    </Feature>
+  </Package>
+</Wix>

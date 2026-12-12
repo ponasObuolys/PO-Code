@@ -2,6 +2,12 @@
 
 ## Dar neišleista
 
+## 0.3.0 – 2026-12-12
+
+- „PO-Code“ prijungta prie viešos „ponasObuolys/PO-Code“ saugyklos. Naujinimų aprašus patvirtina atskiras „Ed25519“ raktas.
+- Diegimo paketuose yra redaktorius, lietuviška sąsaja ir vietinis „LIEPA-3“ atpažintuvas. Atskirai diegti „Node.js“ nereikia. „Git“ ir norimus agentus įsidiek atskirai.
+- Diegiklių formatai – „macOS“ PKG, „Windows“ MSI ir „Linux“ DEB. Tai bandomoji versija. Operacinių sistemų leidėjo sertifikatų ir „Apple“ notaro patvirtinimo dar nėra.
+
 ## 0.2.0 – 2026-12-12
 
 - Lietuviškai pateikiami pagrindinis langas, programos meniu, failų ir versijų valdymo skydeliai, terminalo komandos ir darbo srities patikimumo pasirinkimai. Dalis paveldėtų tekstų išversta automatiškai.

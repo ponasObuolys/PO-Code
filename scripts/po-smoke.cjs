@@ -25,11 +25,20 @@ async function smoke() {
 	git('commit', '-m', 'Pridėti pirmąjį puslapį');
 	fs.writeFileSync(file, 'export const kopa = false;\n');
 
-	const app = await _electron.launch({ ...config(path.join(profile, 'profile'), [cwd]), timeout: 30000 });
+	const options=process.env.PO_TEST_APP ? {
+		executablePath:process.env.PO_TEST_APP,
+		cwd:profile,
+		args:['--user-data-dir',path.join(profile,'profile'),'--extensions-dir',path.join(profile,'external'),'--use-inmemory-secretstorage','--skip-welcome','--skip-release-notes',cwd]
+	} : config(path.join(profile, 'profile'), [cwd]);
+	console.log('Bandymo aplankas – '+profile);
+	const app = await _electron.launch({ ...options, timeout: 30000 });
+	const watchdog=setTimeout(()=>app.process().kill('SIGKILL'),65000);
 	try {
 		const window = await app.firstWindow({ timeout: 20000 });
+		console.log('Atvertas bandomasis langas.');
 		window.setDefaultTimeout(7500);
 		assert.equal(await app.evaluate(({ app }) => app.getName()), 'PO-Code');
+		if(process.env.PO_TEST_APP)assert(await app.evaluate(({app})=>app.isPackaged));
 		const picture = async name => {
 			await window.waitForTimeout(600);
 			await window.screenshot({ path: path.join(profile, name + '.png') });
@@ -45,7 +54,9 @@ async function smoke() {
 			}
 		}
 		assert(panel, 'Nėra „PO-Code“ lango.');
+		console.log('Rastas skydelis.');
 		await window.waitForTimeout(1000);
+		await picture('start');
 		if (await panel.locator('#trust').isVisible()) {
 			await panel.locator('#trust').click();
 			await window.getByRole('button', { name: 'Pasitikėti', exact: true }).first().click();
@@ -91,7 +102,9 @@ async function smoke() {
 		await panel.getByText('Klausau…', { exact: true }).waitFor();
 		await window.waitForTimeout(3700);
 		await window.mouse.up();
-		await panel.waitForFunction(() => document.getElementById('prompt').value.length > 0, null, { timeout: 12000 });
+		await panel.waitForFunction(() => document.getElementById('prompt').value.length > 0 ||
+			document.getElementById('alert').textContent.length > 0, null, { timeout: 15000 });
+		console.log('Diktavimas',await panel.locator('#alert').textContent());
 		assert.match(await panel.locator('#prompt').inputValue(), /parodyk pakeitimus atidaryk failus/i);
 		assert(await window.evaluate(() => window.testAudio.requests.length === 1 &&
 			window.testAudio.requests[0].video === false && window.testAudio.stream.getTracks().every(t => t.readyState === 'ended')));
@@ -100,8 +113,12 @@ async function smoke() {
 		await panel.locator('#mic').click({ delay: 320 });
 		await panel.getByText(/leisk „PO-Code“ naudoti mikrofoną/).waitFor();
 		console.log('Patikrintas „PO-Code“ langas. Bandymo failų aplankas – ' + profile);
+	} catch(error) {
+		console.error(error);
+		throw error;
 	} finally {
-		await app.close();
+		const timeout=setTimeout(()=>app.process().kill('SIGKILL'),6000);
+		try { await app.close(); } finally { clearTimeout(timeout);clearTimeout(watchdog); }
 	}
 }
 

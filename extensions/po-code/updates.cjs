@@ -66,6 +66,9 @@ function selectUpdate(envelope, config, installed, platform) {
 
 async function *bytes(url,limit,signal,request) {
 	const response = await request(url, {signal,credentials:'omit',cache:'no-store',redirect:'follow'});
+	if (response.status===404 && url.endsWith('/'+feedName)) {
+		throw Object.assign(Error('Paskelbto naujinimo dar nėra.'),{code:'NO_RELEASE'});
+	}
 	const location = new URL(response.url || url);
 	if (!response.ok || location.protocol !== 'https:' ||
 		!['github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'].includes(location.hostname)) {
@@ -162,7 +165,10 @@ function registerUpdates(vscode,context,services={}) {
 				}finally{listener.dispose();}
 			});
 		}catch(e){
-			if(!lifetime.signal.aborted && e.name!=='AbortError'){
+			if(!lifetime.signal.aborted && e.code==='NO_RELEASE'){
+				await state.update('po.lastChecked',Date.now());
+				if(manual) await window.showInformationMessage('Paskelbto „PO-Code“ naujinimo dar nėra. Naudoji versiją '+current+'.');
+			}else if(!lifetime.signal.aborted && e.name!=='AbortError'){
 				if(manual||e.name!=='TimeoutError'&&e.name!=='TypeError'){
 					void window.showWarningMessage('Nepavyko patikrinti arba įdiegti „PO-Code“ naujinimo. Dabartinė versija nepakeista.');
 				}

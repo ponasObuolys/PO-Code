@@ -56,7 +56,6 @@ test('does not keep truncated or changed installers',async t=>{
 });
 
 test('an unconfigured development build explains its status without requesting a download',async t=>{
-	if(require('../update-channel.json').publicKey){t.skip('Patikrų adresas jau nustatytas.');return;}
 	const commands={};
 	const displayed=[];
 	const disposable={dispose(){}};
@@ -65,10 +64,15 @@ test('an unconfigured development build explains its status without requesting a
 		window:{showInformationMessage:m=>displayed.push(m)},
 		workspace:{onDidChangeConfiguration:()=>disposable},
 		commands:{registerCommand:(k,action)=>{commands[k]=action;return disposable;}}
-	},{globalState:{},subscriptions});
+	},{globalState:{},subscriptions},{channel:{}});
 	await commands['poCode.checkUpdates']();
 	assert.match(displayed.join(''),/nesusieta/);
 	for(const d of subscriptions)d.dispose();
+});
+
+test('a configured channel with only drafts does not offer a download',async()=>{
+	await assert.rejects(check(config,'0.2.0','darwin-arm64',undefined,
+		async()=>new Response('Not Found',{status:404})),{code:'NO_RELEASE'});
 });
 
 test('daily checks respect opt-out, defer installation and only open verified packages after approval',async t=>{

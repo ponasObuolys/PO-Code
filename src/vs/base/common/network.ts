@@ -288,8 +288,9 @@ export type AppResourcePath = (
 
 export const builtinExtensionsPath: AppResourcePath = 'vs/../../extensions';
 export const nodeModulesPath: AppResourcePath = 'vs/../../node_modules';
-export const nodeModulesAsarPath: AppResourcePath = 'vs/../../node_modules.asar';
-export const nodeModulesAsarUnpackedPath: AppResourcePath = 'vs/../../node_modules.asar.unpacked';
+// PO-Code packages native modules and web assets in a regular production dependency tree.
+export const nodeModulesAsarPath: AppResourcePath = nodeModulesPath;
+export const nodeModulesAsarUnpackedPath: AppResourcePath = nodeModulesPath;
 
 export const AGENTS_AUTHORITY = 'agents';
 export const VSCODE_AUTHORITY = 'vscode-app';

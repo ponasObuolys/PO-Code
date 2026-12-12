@@ -1,5 +1,5 @@
 'use strict';
-// Signing material comes from standard input. No private key is written to the source tree.
+// Prefer the macOS Keychain helper. The portable fallback accepts PEM on stdin only.
 const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
@@ -31,7 +31,8 @@ function createFeed(config,version,assets,signingKey) {
 	}
 	if(!assets.length)throw Error('Reikia diegimo paketo.');
 	const data=JSON.stringify({format:1,product:'PO-Code',repository:config.repository,version,packages});
-	const result={data,signature:crypto.sign(null,Buffer.from(data),signingKey).toString('base64')};
+	const signature=typeof signingKey==='function' ? signingKey(data) : crypto.sign(null,Buffer.from(data),signingKey).toString('base64');
+	const result={data,signature};
 	for(const target of Object.keys(packages))selectUpdate(result,config,'0.0.0',target);
 	return result;
 }
@@ -45,13 +46,16 @@ if(require.main===module){
 		validateChannel(config);
 		if(channel.publicKey&&channel.publicKey!==config.publicKey)throw Error('Raktas jau nustatytas. Pirmiausia suplanuok raktų keitimą.');
 		fs.writeFileSync(configFile,JSON.stringify(config,null,2)+'\n');
-	}else if(action==='sign'){
+	}else if(action==='sign'||action==='sign-keychain'){
 		verifyRelease('v'+version);
-		const output=createFeed(channel,version,args,crypto.createPrivateKey(fs.readFileSync(0)));
+		const key=action==='sign-keychain'
+			? data=>require('node:child_process').execFileSync(path.resolve(__dirname,'../.build/po-key'),['sign'],{input:data,encoding:'utf8'}).trim()
+			: crypto.createPrivateKey(fs.readFileSync(0));
+		const output=createFeed(channel,version,args,key);
 		const dir=path.resolve(__dirname,'../.build/release/v'+version);
 		fs.mkdirSync(dir,{recursive:true});
 		fs.writeFileSync(path.join(dir,feedName),JSON.stringify(output)+'\n',{flag:'wx'});
 		console.log(path.join(dir,feedName));
-	}else throw Error('Naudok configure arba sign.');
+	}else throw Error('Naudok configure, sign-keychain arba sign.');
 }
 module.exports={createFeed};

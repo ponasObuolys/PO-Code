@@ -59,6 +59,21 @@ if (args.sandbox &&
 // Set userData path before app 'ready' event
 perf.mark('code/willGetUserDataPath');
 const userDataPath = getUserDataPath(args, product.nameShort ?? 'code-oss-dev');
+// Seed the installed app once. Preserve all user choices across updates.
+if (app.isPackaged && product.poCodeVersion) {
+	const defaults = path.join(app.getAppPath(), 'po-defaults.json');
+	const user = path.join(userDataPath, 'User');
+	if (fs.existsSync(defaults)) {
+		fs.mkdirSync(user, { recursive: true });
+		try {
+			fs.copyFileSync(defaults, path.join(user, 'settings.json'), fs.constants.COPYFILE_EXCL);
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+				console.warn('Nepavyko įrašyti pradinių „PO-Code“ nuostatų.');
+			}
+		}
+	}
+}
 if (process.platform === 'win32') {
 	const userDataUNCHost = getUNCHost(userDataPath);
 	if (userDataUNCHost) {
@@ -767,7 +782,7 @@ function getUserDefinedLocale(argvConfig: IArgvConfig): string | undefined {
 		return locale.toLowerCase(); // a directly provided --locale always wins
 	}
 
-	return typeof argvConfig?.locale === 'string' ? argvConfig.locale.toLowerCase() : undefined;
+	return typeof argvConfig?.locale === 'string' ? argvConfig.locale.toLowerCase() : 'lt';
 }
 
 //#endregion

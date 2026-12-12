@@ -59,4 +59,4 @@ if(require.main===module){
  const child=spawn(darwin?'/usr/bin/open':binary,launchArgs,{cwd:opts.cwd,env:opts.env,stdio:'inherit'});
  child.on('exit',code=>{process.exitCode=code||0});
 }
-module.exports={config};
+module.exports={config,defaults};

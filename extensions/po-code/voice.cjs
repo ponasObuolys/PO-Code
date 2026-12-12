@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const modelDir = path.resolve(__dirname, '../../.build/liepa');
+const bundled = fs.existsSync(path.join(__dirname,'liepa','tokens.txt'));
+const modelDir = bundled ? path.join(__dirname,'liepa') : path.resolve(__dirname, '../../.build/liepa');
 const files = {
   'model.int8.onnx': '7bdc56720e941679d91e0d9ce17eff46f6ef91e09be0f3f31840fe8902e20436',
   'tokens.txt': 'ce34612fa62d0e8fc8bbc3438c2bfea3aa6c10e19248a9157a5fd1dd739e6f91'
@@ -54,7 +55,8 @@ function createWorker(file,samples){
   if (!file && (!(samples instanceof Float32Array) || samples.length < 3200 || samples.length > 960000)) {
     throw Error('Netinkama garso įrašo trukmė.');
   }
-  const node=process.env.PO_CODE_NODE || (!process.versions.electron && process.execPath);
+  const node=bundled ? path.join(__dirname,'runtime',process.platform==='win32'?'node.exe':'node')
+    : process.env.PO_CODE_NODE || (!process.versions.electron && process.execPath);
   if(!node || !path.isAbsolute(node)) throw Error('Balso moduliui paleisk programą per PO-Code paleidiklį.');
   const env={};
   for (const key of ['PATH','SystemRoot','WINDIR','TEMP','TMPDIR','TMP','HOME','USERPROFILE','LANG']) {
@@ -104,4 +106,4 @@ if (require.main === module) {
       .then(text=>reply({text}),err=>reply({error:err.message}));
   } else console.log(recognizeFile(process.argv[2]));
 }
-module.exports = {command,available,recognizeFile,createWorker};
+module.exports = {command,available,recognizeFile,createWorker,files};

@@ -19,7 +19,7 @@ Vienintelis programos versijos šaltinis yra `poCodeVersion` faile [product.json
 
 ## „GitHub“
 
-Pirmam talpinimui patogiausia naudoti „GitHub“ atšaką su „Code - OSS“ istorija. Vietinė kopija yra sekli. Tuščiai saugyklai prieš perkeliant istoriją gali reikėti papildomai gauti ankstesnes redakcijas ir „Git LFS“ objektus. Siųsk tik „PO-Code“ šaką ir pasirinktas žymas. Patikrink teises platinti vaizdinius išteklius, priklausomybes ir privatų turinį.
+„origin“ yra [ponasObuolys/PO-Code](https://github.com/ponasObuolys/PO-Code). Į ją siunčiama „po-code“ šaka ir patvirtintos žymos. „upstream“ skirtas tik pradinio projekto naujienoms gauti.
 
 [Patikros](.github/workflows/po-code.yml) vykdomos „macOS“, „Windows“ ir „Linux“ aplinkose. Nuotolinėse patikrose be bandomojo WAV praleidžiami trys garso bandymai. Jos nepatvirtina grafinio lango, sistemos leidimų ir pasirašyto diegimo paketo veikimo. Pradinio projekto automatizacijos saugomos neaktyvios aplanke `.github/upstream`.
 
@@ -31,30 +31,29 @@ Prieš skelbiant diegimo paketus dar reikia juos surinkti, pasirašyti ir išban
 
 „PO-Code“ naudoja [atskirą naujinimų modulį](extensions/po-code/updates.cjs). Jis skirtas „macOS“, „Windows“ ir „Linux“. Leidimo aprašą patvirtina „Ed25519“ parašas, kiekvieno diegimo paketo turinį – pasirašytame apraše esanti SHA-256 suma ir dydis. Operacinei sistemai skirti programos ir diegiklio parašai tvarkomi atskirai.
 
-### Prieš pirmą platinamą versiją
+### Diegikliai
 
-1. Patvirtink viešai pasiekiamą „GitHub“ leidimų saugyklą. Patikra nenaudoja naudotojo prisijungimo duomenų. Pirminio kodo saugykla ir leidimų saugykla gali būti atskiros. Šiame projekte esantis „GitHub Actions“ scenarijus juodraštį kuria toje pačioje saugykloje, į kurią siunčiama žyma.
-2. Saugioje vietoje paruošk šiam produktui atskirą „Ed25519“ raktų porą. Viešasis raktas turi būti SPKI formato PEM. Privatų raktą laikyk saugioje paslapčių saugykloje už projekto ribų. Kitų programų pasirašymo raktai čia nenaudojami.
-3. Prieš surinkdamas pirmą platinamą versiją ir kurdamas žymą, nustatyk viešus duomenis. Pakeisk pavyzdžio savininką ir kelią.
+Paruošus švarią pažymėtos redakcijos kopiją ir [priklausomybes](PO-CODE.md#surinkimas), komandos vykdomos kiekvienoje tikslinėje sistemoje. „Windows“ reikia „WiX“ 5, „Linux“ – „dpkg-deb“, o „Mac“ – „Xcode“ komandų eilutės įrankių. Įtraukiama šiai sistemai skirta „Node.js“ vykdymo aplinka ir patikrintas „LIEPA-3“ modelis.
 
 ```sh
-node scripts/po-updates.cjs configure SAVININKAS/PO-Code /saugus/po-code-public.pem
+pnpm run electron
+pnpm run gulp transpile-extensions compile-extension-media
+node build/next/index.ts bundle --target desktop --out out-po-code --minify --nls
+node extensions/po-code/voice.cjs --install
+node scripts/po-package.mjs
 ```
 
-Peržiūrėk ir įrašyk [kanalo nuostatas](extensions/po-code/update-channel.json) kartu su versija. Paskelbus leidimą senos programos pasitiki tik jose įrašytu raktu. Raktui pakeisti numatyk pereinamąjį leidimą. Kai adreso ir rakto nėra, vietinė programa naujinimų užklausų nesiunčia.
+[Diegiklių scenarijų](.github/workflows/po-package.yml) paleisk jau sukūrus juodraštį, pasirinkęs versijos žymą. Parametras `platforms` leidžia pasirinkti sistemas. Scenarijus įkelia failus tik į juodraštį, esamų paketų neperrašo ir leidimo nepaskelbia. Tikrink, ar su pasirinkta žyma susietas tikslus surinkimo įrašas. Prieš pasirašant atsisiųstus diegiklius palygink su surinkimo žurnaluose nurodytomis SHA-256 sumomis. Bandomasis „Mac“ parašas yra vietinis. Viešam leidimui suplanuok „Apple Developer ID“ parašus, notaro patikrą ir „Windows“ leidėjo parašą.
 
-### Kiekvienam leidimui
+### Naujinimų parašas
 
-Surink, pasirašyk ir patikrink konkrečiai sistemai skirtus diegiklius iš tos pačios redakcijos. Pavadinime nurodyk versiją ir procesoriaus architektūrą (`arm64` arba `x64`). Vienai sistemos ir architektūros porai tinka vienas paketas. „Linux“ leidimui galima rinktis `.deb` arba `.rpm`. Pavyzdyje naudojamas būsimas leidimas 0.2.1 ir privatų raktą skaitantis standartinės įvesties srautas.
+[Kanalo nuostatose](extensions/po-code/update-channel.json) yra „GitHub“ saugykla ir viešasis „Ed25519“ raktas. Privatusis raktas sukurtas leidėjo „Mac“ raktinėje. Jo nėra nei šaltiniuose, nei „GitHub Actions“. Prieš keičiant kompiuterį suplanuok saugų rakto perkėlimą arba ankstesniu raktu patvirtintą pereinamąjį leidimą. Jei rakto nėra, pasirašymas sustoja. Naujo rakto kūrimas nepakeičia anksčiau įdiegtų programų pasitikėjimo.
+
+Pasirašymui naudok patikrintą vietinę priemonę `.build/po-key`. Ją galima sukompiliuoti komanda `swiftc -O scripts/po-key.swift -o .build/po-key`. Komanda `.build/po-key public` parodo tik viešąją dalį. Prieš pasirašant turi sutapti žyma, versija, švari darbo kopija ir visų tikslinių sistemų paketai. Pavyzdys skirtas 0.3.0.
 
 ```sh
-node scripts/po-version.cjs release v0.2.1
-node scripts/po-updates.cjs sign \
-  /paketai/PO-Code-v0.2.1-darwin-arm64.pkg \
-  /paketai/PO-Code-v0.2.1-win32-x64.msi \
-  /paketai/PO-Code-v0.2.1-linux-x64.deb < /saugus/po-code-private.pem
+node scripts/po-version.cjs release v0.3.0
+node scripts/po-updates.cjs sign-keychain .build/release/v0.3.0/PO-Code-v0.3.0-*.{pkg,msi,deb}
 ```
 
-Komanda patikrina parašą viešuoju raktu ir sukuria `.build/release/v0.2.1/PO-Code-update.json`. Esamo aprašo ji neperrašo. Į tos pačios žymos leidimo juodraštį įkelk šį failą ir visus pasirašant naudotus diegiklius nepakeistais vardais. Automatiškai ruošiamas ZIP skirtas pirminiam kodui. Jo viduje yra tik paveldėtų „Copilot“ bandymų duomenų bazių „Git LFS“ nuorodos. Naujinimo modulis ZIP nediegia.
-
-Patikrink perėjimą iš ankstesnės versijos, diegimo atšaukimą ir naudotojo nuostatų išsaugojimą. Tik paruoštą platinti leidimą pažymėk naujausiu stabiliu leidimu. Tikrinamas adresas `https://github.com/SAVININKAS/PO-Code/releases/latest/download/PO-Code-update.json`. Jo turinys nurodo paketus prie konkrečios žymos. Vėlesni pataisymai gauna naują numerį. Pažeistas failas, netinkamas parašas ar senesnė versija diegimui neperduodami.
+Pasirašytas failas `.build/release/v0.3.0/PO-Code-update.json` turi būti įkeltas į tą patį juodraštį kaip diegikliai. Peržiūrėk aprašą, patikrink failų vientisumą ir naujinimą iš ankstesnės versijos. Tik paskelbus stabilų leidimą programa jį ras adresu [PO-Code-update.json](https://github.com/ponasObuolys/PO-Code/releases/latest/download/PO-Code-update.json). Paskelbimui reikia atskiro patvirtinimo.

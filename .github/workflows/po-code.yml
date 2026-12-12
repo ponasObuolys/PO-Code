@@ -66,5 +66,5 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           dir=".build/release/$TAG"
-          gh release create "$TAG" --verify-tag --draft --title "PO-Code $TAG" \
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "PO-Code $TAG" \
             --notes-file "$dir/leidimas.md" "$dir/PO-Code-$TAG-source.zip" "$dir/SHA256SUMS.txt"

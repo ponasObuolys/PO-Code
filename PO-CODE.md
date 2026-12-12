@@ -1,6 +1,6 @@
 # PO-Code
 
-Vietinė kūrimo versija, pagrįsta „Code - OSS“ 1.150.0. „PO-Code“ langą kuria integruotas plėtinys [extensions/po-code](extensions/po-code). Programos nustatymai atskirti nuo įprasto „VS Code“. Šiai versijai reikia sukompiliuoto projekto ir „Node.js“.
+Bandomoji programa, pagrįsta „Code - OSS“ 1.150.0. „PO-Code“ langą kuria integruotas plėtinys [extensions/po-code](extensions/po-code). Programos nustatymai atskirti nuo įprasto „VS Code“. Diegimo paketas turi savo vykdymo aplinką ir vietinį kalbos modelį. Darbui su saugyklomis įsidiek „Git“, o AI užduotims – norimą klientą.
 
 ## Pirmas darbas
 
@@ -64,10 +64,10 @@ Spustelėk **PO-Code** pavadinimą prie versijos numerio. Gali iškart ieškoti 
 
 Kai prijungtas leidimų šaltinis, programa kartą per parą tikrina, ar yra naujesnė versija. Ji patikrina leidimo parašą ir pasiūlo rinktis „Atsisiųsti ir diegti“ arba „Vėliau“. Prieš atverdama sistemos diegimo programą, patikrina atsisiųsto failo dydį ir kontrolinę sumą. Išjungus automatinę patikrą lieka rankinė paieška.
 
-Vietinė 0.2.0 versija dar neturi leidimų saugyklos adreso ir viešojo rakto. Ji dėl naujinimų nesijungia prie tinklo. [Prijungimo tvarka](LEIDIMAI.md#automatiniai-naujinimai).
+Nuo 0.3.0 naudojamas [„PO-Code“ leidimų kanalas](https://github.com/ponasObuolys/PO-Code/releases). Kol yra tik juodraštis, programa nesiūlo diegti naujinimo. [Leidimų tvarka](LEIDIMAI.md#automatiniai-naujinimai).
 
 ## Būsena
 
-Bandyta „macOS“ su „Apple Silicon“. Dar reikia patikrinti „Windows“, „Linux“, įrašymą tikru mikrofonu, tiesioginius AI atsakymus ir visą POW eigą, įskaitant patikrų galiojimą. Sąsajos vertimai parengti ranka ir automatiniu būdu. Dar reikia peržiūrėti retesnius pranešimus. Operacinės sistemos langai, kitų gamintojų programų išvestis, projektų failų vardai ir šakos išlaiko savo kalbą. Platinimui dar reikia pasirašytų diegimo paketų, prijungto leidimų šaltinio ir naujinimo iš ankstesnės versijos bandymo.
+Bandyta „macOS“ su „Apple Silicon“. Dar reikia patikrinti „Windows“, „Linux“, įrašymą tikru mikrofonu, tiesioginius AI atsakymus ir visą POW eigą, įskaitant patikrų galiojimą. Sąsajos vertimai parengti ranka ir automatiniu būdu. Dar reikia peržiūrėti retesnius pranešimus. Operacinės sistemos langai, kitų gamintojų programų išvestis, projektų failų vardai ir šakos išlaiko savo kalbą. Viešam platinimui dar reikia leidėjo sertifikatų ir naujinimo iš ankstesnės versijos bandymo.
 
 Programos personažas yra naudotojo pateiktas „Ponas Obuolys“ logotipas. „Mac“ komanda `node scripts/po-icons.cjs` parengia ICNS, ICO ir sąsajos PNG iš [originalo](resources/linux/code.png).
