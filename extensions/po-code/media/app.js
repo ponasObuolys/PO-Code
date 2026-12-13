@@ -10,6 +10,7 @@ const icons={
  lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
  terminal:'M4 6l6 6-6 6m9 0h7',
  pow:'M5 5h14v5H5zM5 14h6v5H5zm10 0h4v5h-4z',
+ close:'M6 6l12 12M6 18 18 6',check:'M4 12l5 5L20 6',external:'M5 19 18 6M7 6h11v11',
  mic:'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1m-7 7v5m-4 0h8'
 };
 for(const i of document.querySelectorAll('i[data-icon]')){
@@ -33,6 +34,12 @@ function wave(){
 wave();
 new MutationObserver(wave).observe(document.body,{attributes:true,attributeFilter:['class']});
 const prompt=$('#prompt'),agent=$('#agent'),mic=$('#mic');
+const powDialog=$('#powDialog');
+$('#powClose').onclick=()=>powDialog.close();
+for(const id of ['powBuy','powConnect']){
+ $('#'+id).onclick=()=>{powDialog.close();send(id)};
+}
+powDialog.addEventListener('close',()=>$('#pow').focus());
 const agentNames=new Map(Array.from(agent.options,opt=>[opt.value,opt.textContent]));
 let info={},preview=null,holding=null,spokenDraft;
 function tell(text,error=false){
@@ -45,21 +52,22 @@ function display(m){
  info=m;$('#project span').textContent=m.name||'Atverti aplanką';
  $('#open').hidden=!!m.name;$('#trust').hidden=!m.name||m.trusted;
  $('#pow').setAttribute('aria-pressed',String(m.pow));
+ $('#pow').title=m.pow?'POW įjungtas. Išjungti šiame projekte':'Prijungti „Ponas Obuolys Workflow“';
+ if(m.pow&&powDialog.open)powDialog.close();
  $('#subtitle').textContent=m.pow?'Pirmiausia aptarsime idėją ir kartu patvirtinsime planą.':
    (m.name?'Aprašyk idėją arba diktuok lietuviškai.':'Pasirink aplanką, kuriame dirbsime.');
  $('#audioStatus').textContent=m.voice?'LIEPA-3 · vietoje':'Trūksta LIEPA-3';
  mic.disabled=!m.voice;
  for(const opt of agent.options){
    const missing=!m.agents.includes(opt.value);
-   const blocked=opt.value==='gemini'&&m.pow;
-   opt.disabled=missing||blocked;
-   opt.textContent=agentNames.get(opt.value)+(missing?' · nerastas':blocked?' · išjunk POW':'');
+   opt.disabled=missing;
+   opt.textContent=agentNames.get(opt.value)+(missing?' · nerastas':'');
  }
  agent.value=m.selected;
  $('#ask').hidden=m.selected==='gemini';
  $('#build').hidden=m.pow;
  $('#pow').hidden=m.selected==='gemini'&&!m.pow;
- if(m.selected==='gemini')tell(m.pow?'Kad galėtum dirbti su „Gemini“, išjunk POW arba pasirink kitą agentą.':'„Gemini“ naudoja terminalą. Paspaudus „Kurti“, tekstas bus nukopijuotas į iškarpinę.');
+ if(m.selected==='gemini')tell('„Gemini“ naudoja terminalą. Paspaudus „Kurti“, tekstas bus nukopijuotas į iškarpinę.');
  if(m.focus){
    $('h1').textContent='Naujas pokalbis';
    prompt.focus();
@@ -77,6 +85,12 @@ function drawPreview(data){
 window.addEventListener('message',({data:m})=>{
  switch(m.kind){
   case 'state':display(m);break;
+  case 'powOffer':
+   end(true);
+   $('#powError').textContent=m.text;
+   $('#powError').hidden=!m.text;
+   if(!powDialog.open)powDialog.showModal();
+   break;
   case 'preview':drawPreview(m.data);break;
   case 'reset':
    $('#messages').replaceChildren();drawPreview(null);tell('');
@@ -94,7 +108,7 @@ window.addEventListener('message',({data:m})=>{
   }
   case 'draft':prompt.value=[prompt.value,m.text].filter(Boolean).join(' ');prompt.focus();resize();tell('Tekstą gali pataisyti.'+(info.selected==='gemini'?'':' Norėdamas pateikti jį agentui, pasakyk „Aptark užduotį“.'));break;
   case 'voiceAction':
-   if(preview||!document.hasFocus()||prompt.value!==spokenDraft){
+   if(powDialog.open||preview||!document.hasFocus()||prompt.value!==spokenDraft){
     tell('Langas arba užduotis pasikeitė. Pakartok komandą.',true);break;
    }
    if(m.type==='discuss'&&!$('#ask').hidden&&!$('#ask').disabled)submit('ask');
@@ -141,6 +155,7 @@ mic.onpointerdown=e=>{
 mic.onpointerup=e=>{if(holding===e.pointerId)end()};
 mic.onpointercancel=mic.onlostpointercapture=e=>{if(holding===e.pointerId)end(true)};
 window.addEventListener('keydown',e=>{
+ if(powDialog.open)return;
  if(e.key==='Escape'){end(true);if(preview)send('cancel')}
  if((e.altKey&&e.code==='Space')||(e.target===mic&&['Space','Enter'].includes(e.code))){
   e.preventDefault();if(!e.repeat)begin(e.code);

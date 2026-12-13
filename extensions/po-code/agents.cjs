@@ -26,11 +26,6 @@ function discover() {
   }
   return found;
 }
-function validPow(root) {
-  return !!root && path.isAbsolute(root) &&
-    ['commands/po-create-prd.md','commands/po-process-tasks.md','skills/po-create-prd/SKILL.md','.claude-plugin/plugin.json']
-      .every(f=>fs.existsSync(path.join(root,f)));
-}
 function instructions(history, pow, agent) {
   const query=history.slice(-12).map(m=>(m.role==='user'?'Naudotojas':'Asistentas')+'\n'+m.text).join('\n\n');
   const role=pow
@@ -91,4 +86,4 @@ function terminalArgs(agent, text, pow) {
   if (prompt) args.push(prompt);
   return args;
 }
-module.exports={agents,discover,validPow,instructions,ask,terminalArgs};
+module.exports={agents,discover,instructions,ask,terminalArgs};

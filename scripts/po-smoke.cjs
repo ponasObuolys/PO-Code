@@ -36,6 +36,9 @@ async function smoke() {
 		// Start the binary with no app path or launcher environment, as from the Dock.
 		options.args=[];
 		options.env.PO_CODE_DEV_PROFILE=path.join(profile,'profile');
+		// Isolate discovery to exercise the missing-plugin path even on a developer machine.
+		options.env.CODEX_HOME=path.join(profile,'codex');
+		options.env.CLAUDE_CONFIG_DIR=path.join(profile,'claude');
 		for(const key of ['VSCODE_DEV','NODE_ENV','PO_CODE_NODE'])delete options.env[key];
 		options.cwd=profile;
 	}
@@ -74,7 +77,7 @@ async function smoke() {
 			await window.keyboard.press('Escape');
 		}
 		const click = action => panel.locator('[data-go="' + action + '"]').first().click();
-		assert.equal(await panel.locator('button').count(),19);
+		assert.equal(await panel.locator('button').count(),22);
 		assert.equal(await panel.locator('#open').isVisible(),direct);
 		const draft='Mano neišsiųsta užduotis';
 		await panel.locator('#prompt').fill(draft);
@@ -110,7 +113,14 @@ async function smoke() {
 		await click('terminal');
 		await window.locator('.part.panel .terminal-wrapper').first().waitFor({state:'hidden'});
 		if(direct){
-			for(const action of ['pow','login','commit','prepare']){
+			await click('pow');
+			await panel.locator('#powDialog[open]').waitFor();
+			await panel.getByRole('button',{name:'Įsigyti POW'}).waitFor();
+			await panel.getByRole('button',{name:'Jau turiu POW'}).waitFor();
+			await picture('pow');
+			await panel.locator('#powClose').click();
+			await panel.locator('#powDialog').waitFor({state:'hidden'});
+			for(const action of ['login','commit','prepare']){
 				await click(action);
 				await panel.getByText('Pirma atverk vietinį projekto aplanką.').waitFor();
 			}

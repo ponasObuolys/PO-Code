@@ -7,6 +7,55 @@ const path = require('node:path');
 const voice = require('../voice.cjs');
 const git = require('../git.cjs');
 const agents = require('../agents.cjs');
+const {findPow,validPow,purchaseUrl} = require('../pow.cjs');
+
+function powHome(t){
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'po-discovery-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  function install(base,version){
+    const root=path.join(home,base,'plugins/cache/ponas-obuolys-workflow/ponas-obuolys',version);
+    for(const file of ['commands/po-create-prd.md','commands/po-process-tasks.md','skills/po-create-prd/SKILL.md','.claude-plugin/plugin.json']){
+      const target=path.join(root,file);
+      fs.mkdirSync(path.dirname(target),{recursive:true});
+      fs.writeFileSync(target,file.endsWith('.json')?'{"name":"ponas-obuolys"}':'test');
+    }
+    return root;
+  }
+  return {home,install,find:(options={})=>findPow({home,env:{},...options})};
+}
+
+test('POW prefers the selected agent and the newest complete version, then the other installation',t=>{
+  const {find,install}=powHome(t);
+  assert.equal(find(),'');
+  const codex=install('.codex','4.1.0');
+  assert.equal(find({agent:'claude'}),codex);
+  install('.claude','4.9.9');
+  const latest=install('.claude','4.10.0');
+  const partial=install('.claude','5.1.0');
+  fs.unlinkSync(path.join(partial,'commands/po-create-prd.md'));
+  assert.equal(find({agent:'claude'}),latest);
+  assert.equal(find({agent:'codex'}),codex);
+  assert.equal(find({agent:'codex',saved:latest}),latest);
+  assert.equal(find({configured:codex,saved:partial}),codex);
+  assert.equal(purchaseUrl,'https://ponasobuolys.lt/irankiai/ponas-obuolys-workflow');
+});
+
+test('POW respects custom plugin homes and rejects an unrelated or malformed manifest',t=>{
+  const {find,home,install}=powHome(t);
+  const claude=install('custom claude','4.0.0');
+  const codex=install('custom codex','4.0.0');
+  const env={CLAUDE_CONFIG_DIR:path.join(home,'custom claude'),CODEX_HOME:path.join(home,'custom codex')};
+  assert.equal(find({env,agent:'claude'}),claude);
+  assert.equal(find({env,agent:'codex'}),codex);
+  assert.equal(find({env:{CODEX_HOME:'custom codex'},saved:'.'}),'');
+  assert(!validPow(null));
+  for(const manifest of ['{','{"name":"other"}']){
+    fs.writeFileSync(path.join(claude,'.claude-plugin/plugin.json'),manifest);
+    assert(!validPow(claude));
+    assert.equal(find({env,agent:'claude'}),codex);
+  }
+  assert.equal(find({configured:claude}),'');
+});
 
 test('only an exact confirmation during review can send',()=>{
   assert.equal(voice.command('Patvirtinu siuntimą.'),'draft');

@@ -4,7 +4,7 @@
   "icon": "media/obuolys.png",
   "description": "Lietuviška projekto darbo vieta",
   "publisher": "ponas-obuolys",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "engines": {
     "vscode": "^1.100.0"
   },

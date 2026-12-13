@@ -2,6 +2,11 @@
 
 ## Dar neišleista
 
+## 0.4.0 – 2026-12-13
+
+- Atvėrus patikimą projektą „PO-Code“ automatiškai aptinka ir įjungia įdiegtą „Ponas Obuolys Workflow“. Žalias mygtukas su varnele rodo, kad POW įjungtas. Programa įsimena, jei išjungi POW šiame projekte.
+- Jei POW nerastas, paspaudęs „POW“ gali pasirinkti „Įsigyti POW“ arba „Jau turiu POW“. Be POW gali toliau programuoti ir diktuoti lietuviškai.
+
 ## 0.3.1 – 2026-12-13
 
 - Tiesiogiai iš „Finder“ ar „Dock“ paleista „Mac“ kūrimo versija atveria „PO-Code“ darbo vietą.

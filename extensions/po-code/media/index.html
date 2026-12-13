@@ -45,7 +45,7 @@
     <select aria-label="Pasirink agentą" id="agent">
       <option value="claude">Claude Code</option><option value="codex">Codex</option><option value="gemini">Gemini</option>
     </select>
-    <button id="pow" data-go="pow" aria-pressed="false" title="Aktyvuoti arba išjungti „Ponas Obuolys Workflow“ šiame projekte"><i data-icon="pow"></i>POW</button>
+    <button id="pow" data-go="pow" aria-pressed="false" title="Prijungti „Ponas Obuolys Workflow“"><i data-icon="pow"></i><i data-icon="check"></i>POW</button>
     <span class="space"></span>
     <button id="mic" aria-label="Laikyk ir kalbėk" title="Laikyk ir kalbėk (Alt + tarpas)"><i data-icon="mic"></i></button>
     <button id="ask" title="Aptarti nekeičiant failų (↵)" class="primary">Aptarti<i data-icon="up"></i></button>
@@ -60,5 +60,25 @@
   <button data-go="prepare" title="Peržiūrėti įrašus ir šaką prieš siunčiant">Siųsti į „GitHub“<i data-icon="up"></i></button>
  </div>
 </footer>
+<dialog id="powDialog" aria-labelledby="powTitle" aria-describedby="powIntro powNote">
+ <button id="powClose" aria-label="Užverti" title="Užverti" autofocus><i data-icon="close"></i></button>
+ <div class="powMark" aria-hidden="true">
+  <svg viewBox="0 0 420 90" preserveAspectRatio="none" fill="none">
+   <path d="M0 64H64C109 64 96 24 140 24H280C324 24 311 64 356 64H420"/>
+   <path d="M0 27H55C99 27 93 71 136 71H284C327 71 321 27 365 27H420"/>
+   <circle cx="64" cy="64" r="4"/><circle cx="140" cy="24" r="4"/>
+   <circle cx="284" cy="71" r="4"/><circle cx="365" cy="27" r="4"/>
+  </svg>
+  <img src="{{logo}}" alt="" width="76" height="76">
+ </div>
+ <h2 id="powTitle">Ponas Obuolys Workflow</h2>
+ <p id="powIntro">POW padeda agentui užduoti klausimus, sudaryti planą ir sulaukti tavo pritarimo prieš pradedant darbus.</p>
+ <p id="powError" role="alert" hidden></p>
+ <div class="powActions">
+  <button id="powBuy" class="primary">Įsigyti POW<i data-icon="external"></i></button>
+  <button id="powConnect"><i data-icon="folder"></i>Jau turiu POW</button>
+ </div>
+ <p id="powNote">Programuoti ir diktuoti lietuviškai gali ir be POW.</p>
+</dialog>
 <script nonce="{{nonce}}" src="{{js}}"></script>
 </body></html>

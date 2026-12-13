@@ -6,6 +6,7 @@ const {randomBytes} = require('node:crypto');
 const voice = require('./voice.cjs');
 const git = require('./git.cjs');
 const ai = require('./agents.cjs');
+const powPlugin = require('./pow.cjs');
 const {window,workspace,commands,Uri}=vscode;
 const run=(id,...args)=>commands.executeCommand(id,...args);
 const firstFolder=()=>workspace.workspaceFolders?.[0]?.uri;
@@ -21,7 +22,7 @@ function html(view) {
   return fs.readFileSync(path.join(__dirname,'media','index.html'),'utf8')
     .replaceAll('{{nonce}}',nonce).replaceAll('{{source}}',view.cspSource)
     .replaceAll('{{version}}',require('./package.json').version)
-    .replace('{{logo}}',resource('obuolys.png')).replace('{{css}}',resource('style.css')).replace('{{js}}',resource('app.js'));
+    .replaceAll('{{logo}}',resource('obuolys.png')).replace('{{css}}',resource('style.css')).replace('{{js}}',resource('app.js'));
 }
 function activate(context) {
   require('./updates.cjs').registerUpdates(vscode,context);
@@ -36,7 +37,7 @@ function activate(context) {
     const title=chats.size?'Pokalbis '+(++number):'PO-Code';
     const chat=createChat(context,providers,agent,title,{
       openChat,activateChat,close:chat=>chats.delete(chat),
-      updatePow:root=>{for(const tab of chats)tab.updatePow(root)}
+      updatePow:()=>{for(const tab of chats)tab.updatePow()}
     });
     activateChat(chat);
     return chat;
@@ -60,9 +61,20 @@ function activate(context) {
 // Each tab owns its drafts, history, agent request and Git confirmation.
 function createChat(context,providers,agent,title,tabs) {
   let capture,panel,worker,timer,pending,controller,plan;
-  let pow=context.workspaceState.get('powRoot','');
   let selected=agent||context.workspaceState.get('agent','claude');
   if(!providers[selected])selected=Object.keys(providers)[0]||'claude';
+  function detectPow(){
+    return powPlugin.findPow({
+      saved:context.workspaceState.get('powRoot')||context.globalState.get('powFolder'),
+      configured:workspace.getConfiguration('poCode').get('powPath'),agent:selected
+    });
+  }
+  function activePow(){
+    // Older versions saved an empty path when the user explicitly switched POW off.
+    const disabled=context.workspaceState.get('powDisabled',context.workspaceState.get('powRoot')==='');
+    return selected!=='gemini'&&workspace.isTrusted&&firstFolder()?.scheme==='file'&&!disabled?detectPow():'';
+  }
+  let pow=activePow();
   let history=[];
   const post=data=>panel?.webview.postMessage(data);
   const notify=text=>post({kind:'error',text});
@@ -77,10 +89,13 @@ function createChat(context,providers,agent,title,tabs) {
   }
   const tab={
     listen,reveal:()=>panel?.reveal(),dispose:()=>panel?.dispose(),
-    updatePow(root){
-      pow=root;
-      plan=undefined;
-      post({kind:'plan',ready:false});state();
+    updatePow(){
+      const root=activePow();
+      if(pow!==root){
+        pow=root;plan=undefined;
+        post({kind:'plan',ready:false});
+      }
+      state();
     }
   };
   panel=window.createWebviewPanel('poCode',title,vscode.ViewColumn.Active,{
@@ -97,8 +112,9 @@ function createChat(context,providers,agent,title,tabs) {
     if(!panel?.visible){stop();cancelPush()}
   },null,disposing);
   panel.webview.onDidReceiveMessage(m=>void action(m).catch(e=>notify(e.message)),null,disposing);
-  workspace.onDidGrantWorkspaceTrust(()=>state(),null,disposing);
-  workspace.onDidChangeWorkspaceFolders(()=>{reset();state()},null,disposing);
+  workspace.onDidGrantWorkspaceTrust(()=>tab.updatePow(),null,disposing);
+  workspace.onDidChangeWorkspaceFolders(()=>{reset();tab.updatePow()},null,disposing);
+  workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('poCode.powPath'))tab.updatePow()},null,disposing);
   window.onDidChangeWindowState(s=>{if(!s.focused)stop()},null,disposing);
   panel.webview.html=html(panel.webview);
   function stop(){
@@ -139,29 +155,55 @@ function createChat(context,providers,agent,title,tabs) {
     })
   }
   function cancelPush(){pending=undefined;post({kind:'preview',data:null})}
-  async function togglePow() {
+  const offerPow=(text='')=>post({kind:'powOffer',text});
+  async function setPow(enabled){
+    if(enabled&&!firstFolder())return post({kind:'status',text:'POW rastas. Atverk patikimą projektą, kad galėtum jį naudoti.'});
     project();
-    let root='';
-    if(!pow){
-      const candidate=vscode.workspace.getConfiguration('poCode').get('powPath')||
-        path.resolve(__dirname,'../../../../ponas-obuolys-workflow');
+    await context.workspaceState.update('powDisabled',!enabled);
+    tabs.updatePow();
+    post({kind:'status',text:pow?'POW įjungtas šiame projekte.':'POW išjungtas šiame projekte.'});
+  }
+  async function togglePow(){
+    if(pow&&powPlugin.validPow(pow))return setPow(false);
+    if(pow)tabs.updatePow();
+    if(!detectPow())return offerPow();
+    return setPow(true);
+  }
+  async function connectPow(){
+    // The user may have finished installing POW while the dialog was open.
+    if(!detectPow()){
+      const folder=firstFolder()?.fsPath;
       const picked=await window.showOpenDialog({canSelectFiles:false,canSelectFolders:true,canSelectMany:false,
-        title:'Pasirink patikimą „Ponas Obuolys Workflow“ katalogą',openLabel:'Aktyvuoti POW',
-        defaultUri:ai.validPow(candidate)?Uri.file(candidate):undefined});
-      if(!picked)return;
-      if(!ai.validPow(picked[0].fsPath))throw Error('Pasirinktame aplanke neradau reikalingų POW komandų.');
-      root=picked[0].fsPath;
+        title:'Pasirink patikimą „Ponas Obuolys Workflow“ aplanką',openLabel:'Prijungti POW'});
+      if(!picked?.length||!panel?.visible||folder!==firstFolder()?.fsPath)return;
+      const root=picked[0].fsPath;
+      if(!powPlugin.validPow(root))return offerPow('Neradau POW failų. Pasirink pagrindinį „Ponas Obuolys Workflow“ aplanką.');
+      if(folder){
+        project();
+        await context.workspaceState.update('powRoot',root);
+      }else{
+        await context.globalState.update('powFolder',root);
+      }
     }
-    await context.workspaceState.update('powRoot',root);
-    tabs.updatePow(root);
-    post({kind:'status',text:root?'POW įjungtas šiame projekte.':'POW išjungtas šiame projekte.'});
+    return setPow(true);
+  }
+  async function buyPow(){
+    if(!panel?.visible)return;
+    try{
+      if(await vscode.env.openExternal(Uri.parse(powPlugin.purchaseUrl)))return;
+    }catch{ /* Offer a retry if the default browser is unavailable. */ }
+    return offerPow('Nepavyko atverti naršyklės. Bandyk dar kartą arba apsilankyk adresu '+powPlugin.purchaseUrl);
   }
   async function actAgent(type,text){
     const cwd=project(),agent=providers[selected];
     if(selected==='gemini'&&pow&&type!=='login')throw Error('POW veikia su „Claude Code“ ir „Codex“. Pasirink vieną jų arba išjunk POW.');
     if(!agent)throw Error('Agentas nerastas. Patikrink, ar jis įdiegtas ir pasiekiamas terminale.');
     if(controller)throw Error('Pirma sustabdyk vykdomą užduotį.');
-    if(pow&&!ai.validPow(pow))throw Error('POW katalogas nepasiekiamas. Prijunk jį iš naujo.');
+    if(pow&&!powPlugin.validPow(pow)){
+      tabs.updatePow();
+      if(!pow)return offerPow('Anksčiau prijungtas POW aplankas nepasiekiamas.');
+      throw Error('POW atnaujintas. Iš naujo aptark užduotį.');
+    }
     if(type==='approve'){
       if(!plan||!pow)throw Error('Pirma sulauk POW plano.');
       text='Patvirtintas planas. Taikyk POW iš '+pow+' ir įgyvendink tik šį planą.\n'+plan;
@@ -219,9 +261,11 @@ function createChat(context,providers,agent,title,tabs) {
         return listen(undefined,recording,m.samples);
       }
       case 'pow':return togglePow();
+      case 'powBuy':return buyPow();
+      case 'powConnect':return connectPow();
       case 'select':
         if(!Object.hasOwn(providers,m.id))return;
-        selected=m.id;reset();state();await context.workspaceState.update('agent',selected);return;
+        selected=m.id;reset();tab.updatePow();await context.workspaceState.update('agent',selected);return;
       case 'ask':case 'build':case 'approve':case 'login':return actAgent(m.type,m.type==='login'?'':text);
       case 'abort':
         if(!controller)return notify('Šiuo metu nėra vykdomo aptarimo.');

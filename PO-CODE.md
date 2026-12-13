@@ -26,7 +26,13 @@ Naudojamas [VDU „LIEPA-3“ Zipformer-CTC v01](https://huggingface.co/vdu-liep
 
 ## POW ir pakeitimai
 
-POW mygtukas leidžia pasirinkti savo „ponas-obuolys-workflow“ katalogą patikimam projektui. Tame pačiame projekte pakartotinis paspaudimas išjungia integraciją. Tai pradinė vietinė aktyvacija. Privatūs POW failai neplatinami kartu. POW režimu agento prašoma naudoti reikalavimų rengimo instrukcijas, klausti po vieną klausimą ir pateikti planą. Planui prasidėjus žodžiu „PLANAS“ po patikslinimo pasirodo mygtukas „Patvirtinti planą ir kurti“. Vykdymas tęsiamas agento terminale. Tai dar negarantuoja, kad projekte įdiegtos visos POW patikros.
+Patikimame vietiniame projekte „PO-Code“ automatiškai įjungia rastą „Ponas Obuolys Workflow“ (POW). Žalias mygtukas su varnele rodo, kad POW veikia. Spustelėk jį, jei nori išjungti POW šiame projekte. Šį pasirinkimą programa įsimena. „Gemini“ terminalas veikia be POW.
+
+Programa patikrina anksčiau pasirinktą aplanką, nuostatą `poCode.powPath` ir „Claude Code“ bei „Codex“ įskiepių katalogus (`~/.claude`, `~/.codex` arba `CLAUDE_CONFIG_DIR`, `CODEX_HOME`). Pirmiausia ieško pasirinkto agento įskiepio. Jei yra kelios jo versijos, renkasi naujausią tinkamą. Projekto failuose POW neieško.
+
+Jeigu POW nerastas, paspausk **POW**. **Įsigyti POW** naršyklėje atvers [įsigijimo puslapį](https://ponasobuolys.lt/irankiai/ponas-obuolys-workflow). **Jau turiu POW** pakartos paiešką ir prireikus leis pasirinkti patikimą pagrindinį įskiepio aplanką. Prieš atveriant projektą pasirinktas aplankas įsimenamas visiems patikimiems projektams, o atvėrus projektą pasirinkimas galioja tam projektui. POW failai su programa neplatinami.
+
+POW režimu agento prašoma naudoti reikalavimų rengimo instrukcijas, klausti po vieną klausimą ir pateikti planą. Planui prasidėjus žodžiu „PLANAS“ po patikslinimo pasirodo mygtukas „Patvirtinti planą ir kurti“. Vykdymas tęsiamas agento terminale. Tai dar negarantuoja, kad projekte įdiegtos visos POW patikros.
 
 Pakeitimų skydelyje pažymėk failus, kuriuos nori įrašyti. „Įrašyti pakeitimus“ sukuria vietinį įrašą. Siuntimo mygtukas parodo įrašus, failus, „GitHub“ saugyklą ir tikslinę šaką pagal vietinę šakos kopiją. Jei jos nėra, peržiūroje pateikiama visa istorija. Patvirtink mygtuku arba pasakyk „Patvirtinu siuntimą“. Atšaukti galima mygtuku „Nesiųsti“ arba pasakius „Dar nesiųsk“. Pasikeitus peržiūrėtiems įrašams arba šakai reikės naujo patvirtinimo. Ši apsauga taikoma „PO-Code“ mygtukui ir balso komandai. Atskiri terminalo, kitų redaktoriaus komandų ar agentų veiksmai jos nepereina.
 
