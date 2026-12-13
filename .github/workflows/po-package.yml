@@ -89,9 +89,18 @@ jobs:
           sudo apt-get install -y libxkbfile-dev libsecret-1-dev libkrb5-dev libgtk-3-dev libgbm-dev rpm cpio
       - name: Parengti Windows
         if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
           wix extension add -g WixToolset.Bal.wixext/5.0.2
+          # WiX 5 renamed the assembly inside the Bal package. The CLI looks up the
+          # package name, so provide that name in this runner's cache only.
+          $bal = Join-Path $HOME '.wix/extensions/WixToolset.Bal.wixext/5.0.2/wixext5'
+          $dll = Join-Path $bal 'WixToolset.BootstrapperApplications.wixext.dll'
+          if ((Get-FileHash $dll -Algorithm SHA256).Hash -ne 'e542eec71f8e97a3d355b7ac050cafff0822fc8d20ddeabf55c5c40c1e961827') {
+            throw 'Netikėta WiX bibliotekos kontrolinė suma.'
+          }
+          Copy-Item -LiteralPath $dll -Destination (Join-Path $bal 'WixToolset.Bal.wixext.dll')
           pnpm run preinstall
       - name: Įdiegti priklausomybes
         run: pnpm install --frozen-lockfile
