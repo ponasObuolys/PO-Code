@@ -17,6 +17,20 @@ Vienintelis programos versijos šaltinis yra `poCodeVersion` faile [product.json
 3. Vietoje patikrink tos žymos paketą, pvz., `node scripts/po-version.cjs release v0.2.1`. Reikalinga švari darbo kopija ir žyma ties dabartine redakcija. Rezultatas yra pirminio kodo ZIP, SHA-256 suma ir aprašas aplanke `.build/release/v0.2.1/`. Tai pirminis kodas. Naudotojo profilio, modelio, garso įrašų ir privačios POW saugyklos archyve neturi būti.
 4. Siuntimo peržiūroje patikrink įrašus, tikslinę saugyklą ir šaką. Programos siuntimo mygtukas siunčia tik šaką. Žyma siunčiama atskirai po patvirtinimo. Leidimo publikavimas yra atskiras sprendimas.
 
+## Versijų aprašymai
+
+[CHANGELOG.md](CHANGELOG.md) yra bendras programos ir „GitHub“ leidimo aprašymų šaltinis. Skiltyje „Dar neišleista“ pakeitimus grupuok trečio lygio antraštėmis. Leidžiamos grupės „Naujos funkcijos“, „Patobulinimai“, „Klaidų pataisymai“, „Saugumo pataisymai“, „Saugumas“ ir „Pastabos“. Kiekvieną punktą rašyk paprastu tekstu vienoje eilutėje. Tuščias grupes praleisk.
+
+```markdown
+## Dar neišleista
+
+### Patobulinimai
+
+- Dabar gali peržiūrėti versijų istoriją be interneto.
+```
+
+Komanda `check` patikrina visų versijų numerius, eiliškumą, datas ir grupes. Diegiklis įtraukia visą žurnalą. Programa praleidžia skiltį „Dar neišleista“. Naujausios versijos skiltis patenka į „GitHub“ leidimo juodraštį ir pasirašytą `PO-Code-update.json` lauką `notes`. Visas naujinimo failas turi tilpti į 64 KiB. Senesni naujinimai be šio lauko veikia be peržiūros.
+
 ## „GitHub“
 
 „origin“ yra [ponasObuolys/PO-Code](https://github.com/ponasObuolys/PO-Code). Į ją siunčiama „po-code“ šaka ir patvirtintos žymos. „upstream“ skirtas tik pradinio projekto naujienoms gauti.

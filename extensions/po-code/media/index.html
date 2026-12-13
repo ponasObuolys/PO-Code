@@ -9,7 +9,7 @@
 </head>
 <body>
 <header>
- <button class="brand" data-go="updates" title="Versija ir naujinimai" aria-label="PO-Code {{version}}. Naujinimų nuostatos"><img src="{{logo}}" alt="" width="34" height="34">PO-Code<small>{{version}}</small></button>
+ <button class="brand" data-go="updates" title="Nustatymai ir versijų istorija" aria-label="PO-Code {{version}}. Nustatymai ir versijų istorija"><img src="{{logo}}" alt="" width="34" height="34">PO-Code<small>{{version}}</small></button>
  <button data-go="folder" id="project" title="Atverti kitą projektą"><i data-icon="folder"></i><span>Atverti aplanką</span></button>
  <nav>
  <button data-go="files" title="Failai" aria-label="Failai"><i data-icon="files"></i><span>Failai</span></button>
@@ -79,6 +79,27 @@
   <button id="powConnect"><i data-icon="folder"></i>Jau turiu POW</button>
  </div>
  <p id="powNote">Programuoti ir diktuoti lietuviškai gali ir be POW.</p>
+</dialog>
+<dialog id="notesDialog" aria-labelledby="notesTitle" aria-describedby="notesDate">
+ <div class="notesHead">
+  <img src="{{logo}}" width="54" height="54" alt="">
+  <div>
+   <h2 id="notesTitle"></h2>
+   <div id="notesDate"></div>
+  </div>
+  <button id="notesClose" aria-label="Užverti" title="Užverti" autofocus><i data-icon="close"></i></button>
+ </div>
+ <div class="notesBar">
+  <select id="notesVersion" aria-label="Pasirink versiją"></select>
+  <span id="notesBadge"></span>
+ </div>
+ <div id="notesBody" tabindex="0" role="region" aria-label="Pakeitimų sąrašas" aria-live="polite"></div>
+ <div class="notesActions">
+  <button id="notesHistory"><i data-icon="history"></i>Versijų istorija</button>
+  <span class="space"></span>
+  <button id="notesLater">Vėliau</button>
+  <button id="notesDone" class="primary">Supratau</button>
+ </div>
 </dialog>
 <script nonce="{{nonce}}" src="{{js}}"></script>
 </body></html>

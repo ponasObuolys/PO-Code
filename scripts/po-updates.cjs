@@ -9,7 +9,7 @@ const {poCodeVersion:version}=require('../product.json');
 const configFile=path.resolve(__dirname,'../extensions/po-code/update-channel.json');
 const channel=require(configFile);
 
-function createFeed(config,version,assets,signingKey) {
+function createFeed(config,version,assets,signingKey,notes) {
 	validateChannel(config);
 	const packages={};
 	for(const asset of assets) {
@@ -30,9 +30,10 @@ function createFeed(config,version,assets,signingKey) {
 		packages[type[1]]={ext:type[2],bytes,sha256:hash.digest('hex')};
 	}
 	if(!assets.length)throw Error('Reikia diegimo paketo.');
-	const data=JSON.stringify({format:1,product:'PO-Code',repository:config.repository,version,packages});
+	const data=JSON.stringify({format:1,product:'PO-Code',repository:config.repository,version,packages,notes});
 	const signature=typeof signingKey==='function' ? signingKey(data) : crypto.sign(null,Buffer.from(data),signingKey).toString('base64');
 	const result={data,signature};
+	if(Buffer.byteLength(JSON.stringify(result)+'\n')>65536)throw Error('Naujinimo aprašas per ilgas. Sutrumpink naujausios versijos įrašą.');
 	for(const target of Object.keys(packages))selectUpdate(result,config,'0.0.0',target);
 	return result;
 }
@@ -47,11 +48,11 @@ if(require.main===module){
 		if(channel.publicKey&&channel.publicKey!==config.publicKey)throw Error('Raktas jau nustatytas. Pirmiausia suplanuok raktų keitimą.');
 		fs.writeFileSync(configFile,JSON.stringify(config,null,2)+'\n');
 	}else if(action==='sign'||action==='sign-keychain'){
-		verifyRelease('v'+version);
+		const {notes}=verifyRelease('v'+version);
 		const key=action==='sign-keychain'
 			? data=>require('node:child_process').execFileSync(path.resolve(__dirname,'../.build/po-key'),['sign'],{input:data,encoding:'utf8'}).trim()
 			: crypto.createPrivateKey(fs.readFileSync(0));
-		const output=createFeed(channel,version,args,key);
+		const output=createFeed(channel,version,args,key,notes);
 		const dir=path.resolve(__dirname,'../.build/release/v'+version);
 		fs.mkdirSync(dir,{recursive:true});
 		fs.writeFileSync(path.join(dir,feedName),JSON.stringify(output)+'\n',{flag:'wx'});

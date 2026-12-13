@@ -1,3 +1,11 @@
+# PO-Code · Ponas Obuolys Code
+
+Lietuviška programavimo aplinka su pokalbiu, diktavimu ir kodo redaktoriumi. Spustelėk **PO-Code** viršutiniame kairiajame kampe ir pasirink **Versijų istorija**. Įdiegtos ir ankstesnių versijų aprašymus gali skaityti be interneto.
+
+[Versijų istorija](CHANGELOG.md) · [Naudotojo vadovas](PO-CODE.md) · [Leidimų tvarka](LEIDIMAI.md) · [„GitHub“ leidimai](https://github.com/ponasObuolys/PO-Code/releases)
+
+---
+
 # Visual Studio Code - Open Source ("Code - OSS")
 [![Feature Requests](https://img.shields.io/github/issues/microsoft/vscode/feature-request.svg)](https://github.com/microsoft/vscode/issues?q=is%3Aopen+is%3Aissue+label%3Afeature-request+sort%3Areactions-%2B1-desc)
 [![Bugs](https://img.shields.io/github/issues/microsoft/vscode/bug.svg)](https://github.com/microsoft/vscode/issues?utf8=✓&q=is%3Aissue+is%3Aopen+label%3Abug)

@@ -6,6 +6,7 @@ const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const write = (file, data) => fs.writeFileSync(path.join(root, file), data);
+const {parseChangelog}=require('../extensions/po-code/changelog.cjs');
 const product = JSON.parse(read('product.json'));
 const extension = 'extensions/po-code/package.json';
 const current = product.poCodeVersion;
@@ -26,18 +27,7 @@ function verify(ref) {
 	assert.equal(product.nameShort,'PO-Code');
 	assert.equal(JSON.parse(read(extension)).version,current,'Nesutampa plėtinio versija.');
 	if(ref!==undefined) assert.equal(ref,tag,'Nesutampa leidimo žyma.');
-	const versions=[...changelog.matchAll(/^## (\d+\.\d+\.\d+) – (\d{4}-\d{2}-\d{2})$/gm)].map(m=>m[1]);
-	assert.equal(versions[0],current,'Paskutinis pakeitimų įrašas turi atitikti versiją.');
-	for (let i=1;i<versions.length;i++){
-		assert.match(versions[i],versionPattern);
-		const older=versions[i].split('.').map(Number);
-		const newer=versions[i-1].split('.').map(Number);
-		const first=newer.findIndex((n,j)=>n!==older[j]);
-		assert(first>=0 && newer[first]>older[first], 'Versijos turi didėti.');
-	}
-	const notes=changelog.split(/^## /m).find(section=>section.startsWith(current+' – ')).split('\n').slice(1).join('\n').trim();
-	assert(notes.length>10,'Trūksta leidimo aprašo.');
-	return notes;
+	return parseChangelog(changelog,current).latest;
 }
 
 function bump(part) {
@@ -48,7 +38,9 @@ function bump(part) {
 	assert(draft && draft.length>10,'Pirmiausia skiltyje „Dar neišleista“ aprašyk pakeitimus.');
 	assert(!git('tag','--list','v'+next),'Ši žyma jau yra.');
 	const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vilnius'}).format(new Date());
-	write('CHANGELOG.md',changelog.replace(header,header+'\n\n## '+next+' – '+date));
+	const updated=changelog.replace(header,header+'\n\n## '+next+' – '+date);
+	parseChangelog(updated,next);
+	write('CHANGELOG.md',updated);
 	write('product.json',read('product.json').replace('"poCodeVersion": "'+current+'"','"poCodeVersion": "'+next+'"'));
 	write(extension,read(extension).replace('"version": "'+current+'"','"version": "'+next+'"'));
 	console.log('Parengta versija '+next+'.');

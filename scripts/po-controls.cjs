@@ -32,7 +32,7 @@ async function check(page) {
       showOpenDialog:async()=>{pickers++;return picked?[{fsPath:picked}]:undefined},
       createTerminal:opts=>({show:()=>terminals.push(opts)}),
       createWebviewPanel:(_type,title)=>{
-        const panel={title,visible:true,onDidDispose:()=>{},onDidChangeViewState:()=>{},webview:{
+        const panel={title,visible:true,reveal(){},onDidDispose:()=>{},onDidChangeViewState:()=>{},webview:{
           cspSource:host,asWebviewUri:uri=>host+'/'+path.basename(uri.fsPath),
           onDidReceiveMessage:fn=>{panel.receive=fn;},
           postMessage:data=>page.evaluate(data=>window.dispatchEvent(new MessageEvent('message',{data})),data)
@@ -42,9 +42,10 @@ async function check(page) {
       }
     }
   };
-  let staged=false;
+  let staged=false,showNotes;
   const mocks={
-    vscode, './updates.cjs':{registerUpdates(){}}, './voice.cjs':{available:()=>true},
+    './appearance.cjs':{registerAppearance(){}},
+    vscode, './updates.cjs':{registerUpdates(_,context,services){showNotes=services.showNotes;return {onReady(){}}}}, './voice.cjs':{available:()=>true},
     './pow.cjs':{
       purchaseUrl:require('../extensions/po-code/pow.cjs').purchaseUrl,
       validPow:root=>root==='/fake/pow'||(!!root&&root===detected),
@@ -104,6 +105,39 @@ async function check(page) {
     if(!process.env.PO_TEST_PICTURES)return;
     await page.screenshot({path:path.join(process.env.PO_TEST_PICTURES,name+'.png'),animations:'disabled'});
   };
+  const entries=require('../extensions/po-code/changelog.cjs').history();
+  const current=entries[0].version;
+  const notes=page.locator('#notesDialog');
+  let decision=showNotes({view:'current',current,entries});
+  await notes.waitFor();
+  await shot('kas-naujo');
+  await click('#notesHistory');
+  assert.equal(await page.locator('#notesVersion option').count(),entries.length);
+  await page.selectOption('#notesVersion','0.2.0');
+  await notes.getByText('Saugumo pataisymai').waitFor();
+  await page.setViewportSize({width:320,height:480});
+  assert(await notes.evaluate(el=>el.clientWidth===el.scrollWidth));
+  await page.evaluate(()=>document.body.classList.add('vscode-dark'));
+  await shot('istorija');
+  await click('#notesClose');
+  assert.equal(await decision,false);
+  await page.setViewportSize({width:1280,height:720});
+  const preview={view:'preview',current:'0.4.0',entries:[structuredClone(entries[0])],size:'187 MB'};
+  decision=showNotes(preview);
+  await notes.waitFor();
+  await shot('perziura');
+  await click('#notesLater');
+  assert.equal(await decision,false);
+  preview.entries[0].groups[0].items[0]='<img src=x onerror=alert(1)>';
+  decision=showNotes(preview);
+  await notes.getByText('<img src=x onerror=alert(1)>').waitFor();
+  assert.equal(await page.locator('#notesBody img').count(),0);
+  await page.keyboard.press('Escape');
+  assert.equal(await decision,false);
+  decision=showNotes(preview);
+  await click('#notesDone');
+  assert.equal(await decision,true);
+  await page.evaluate(()=>document.body.classList.remove('vscode-dark'));
   await click('#pow');await dialog.waitFor();
   assert.equal(links.length,0);
   assert.equal(pickers,0);

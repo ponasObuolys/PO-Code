@@ -63,8 +63,8 @@ write(path.join(app,'package.json'),{
 	dependencies:pkg.dependencies,copilotRuntimeVersion:pkg.copilotRuntimeVersion,
 	...(linux?{desktopName:'po-code.desktop'}:{})
 });
-write(path.join(app,'po-defaults.json'),{...defaults,'extensions.autoUpdate':'off','workbench.colorTheme':'Light Modern'});
-for (const file of ['LICENSE.txt','ThirdPartyNotices.txt','resources/po-code/LICENSE-lt.txt','resources/po-code/NOTICE.md','resources/linux/code.png']) {
+write(path.join(app,'po-defaults.json'),{...defaults,'extensions.autoUpdate':'off'});
+for (const file of ['CHANGELOG.md','LICENSE.txt','ThirdPartyNotices.txt','resources/po-code/LICENSE-lt.txt','resources/po-code/NOTICE.md','resources/linux/code.png']) {
 	copy(file,path.join(app,file));
 }
 copy('src/vscode-dts/vscode.d.ts',path.join(app,'out/vscode-dts/vscode.d.ts'));
@@ -115,6 +115,11 @@ for(const component of components){
 	if(manifest.main)assert(fs.existsSync(path.resolve(dest,manifest.main))||fs.existsSync(path.resolve(dest,manifest.main+'.js')),dir+' '+manifest.main);
 }
 const po=path.join(app,'extensions/po-code');
+assert.equal(require(path.join(po,'changelog.cjs')).history()[0].version,version);
+for(const theme of require(path.join(po,'package.json')).contributes.themes){
+	const file=path.resolve(po,theme.path);
+	assert(fs.existsSync(path.resolve(path.dirname(file),require(file).include)),theme.id);
+}
 await nodeRuntime(path.join(po,'runtime'));
 const voicePackage='sherpa-onnx-'+(platform==='win32'?'win':platform)+'-'+arch;
 const voiceRoot=fs.realpathSync('extensions/po-code/node_modules/sherpa-onnx-node');

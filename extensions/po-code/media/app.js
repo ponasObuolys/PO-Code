@@ -3,6 +3,7 @@ const vscode=acquireVsCodeApi();
 const $=s=>document.querySelector(s);
 const send=(type,props={})=>vscode.postMessage({type,...props});
 const icons={
+ history:'M3 11a9 9 0 1 1 2.2 7M3 5v6h6m3-4v5l3 2',
  folder:'M2 6q0-2 2-2h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z',
  files:'M9 3h7l4 4v12H9zM5 6H4v16h11',
  git:'M6 8v9m0 0q12 0 12-9M9 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm12 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
@@ -40,6 +41,48 @@ for(const id of ['powBuy','powConnect']){
  $('#'+id).onclick=()=>{powDialog.close();send(id)};
 }
 powDialog.addEventListener('close',()=>$('#pow').focus());
+const notesDialog=$('#notesDialog'),versions=$('#notesVersion'),notesBody=$('#notesBody');
+const ltDate=new Intl.DateTimeFormat('lt-LT',{dateStyle:'long',timeZone:'UTC'});
+function showNotes({view,entries,current,size,id}){
+ end(true);
+ const install=view==='preview';
+ function render(entry){
+  $('#notesTitle').textContent=install?'Kas pasikeis?':view==='history'?'Versijų istorija':'Kas naujo?';
+  $('#notesDate').textContent=ltDate.format(new Date(entry.date));
+  versions.hidden=view!=='history';
+  $('#notesBadge').textContent=install?current+' → '+entry.version+' · '+size:
+   view==='current'?'PO-Code '+entry.version:entry.version===current?'Įdiegta':'Ankstesnė versija';
+  $('#notesHistory').hidden=view!=='current';
+  $('#notesLater').hidden=!install;
+  $('#notesDone').textContent=install?'Atsisiųsti ir diegti':'Supratau';
+  notesBody.replaceChildren();
+  for(const group of entry.groups){
+   const title=document.createElement('h3'),list=document.createElement('ul');
+   title.textContent=group.label;
+   title.className=group.kind;
+   for(const text of group.items){
+    const item=document.createElement('li');
+    item.textContent=text;
+    list.append(item);
+   }
+   notesBody.append(title,list);
+  }
+  notesBody.scrollTop=0;
+ }
+ versions.replaceChildren(...entries.map(entry=>new Option('PO-Code '+entry.version,entry.version)));
+ versions.onchange=()=>render(entries[versions.selectedIndex]);
+ $('#notesHistory').onclick=()=>{view='history';render(entries[0]);versions.focus()};
+ function close(approve){
+  send('notesClosed',{id,approve});
+  notesDialog.close();
+ }
+ $('#notesClose').onclick=$('#notesLater').onclick=()=>close(false);
+ $('#notesDone').onclick=()=>close(install);
+ notesDialog.oncancel=()=>send('notesClosed',{id,approve:false});
+ render(entries[0]);
+ if(!notesDialog.open)notesDialog.showModal();
+ $('#notesClose').focus();
+}
 const agentNames=new Map(Array.from(agent.options,opt=>[opt.value,opt.textContent]));
 let info={},preview=null,holding=null,spokenDraft;
 function tell(text,error=false){
@@ -85,6 +128,7 @@ function drawPreview(data){
 window.addEventListener('message',({data:m})=>{
  switch(m.kind){
   case 'state':display(m);break;
+  case 'notes':showNotes(m);break;
   case 'powOffer':
    end(true);
    $('#powError').textContent=m.text;
@@ -108,7 +152,7 @@ window.addEventListener('message',({data:m})=>{
   }
   case 'draft':prompt.value=[prompt.value,m.text].filter(Boolean).join(' ');prompt.focus();resize();tell('Tekstą gali pataisyti.'+(info.selected==='gemini'?'':' Norėdamas pateikti jį agentui, pasakyk „Aptark užduotį“.'));break;
   case 'voiceAction':
-   if(powDialog.open||preview||!document.hasFocus()||prompt.value!==spokenDraft){
+   if(powDialog.open||notesDialog.open||preview||!document.hasFocus()||prompt.value!==spokenDraft){
     tell('Langas arba užduotis pasikeitė. Pakartok komandą.',true);break;
    }
    if(m.type==='discuss'&&!$('#ask').hidden&&!$('#ask').disabled)submit('ask');
@@ -155,7 +199,7 @@ mic.onpointerdown=e=>{
 mic.onpointerup=e=>{if(holding===e.pointerId)end()};
 mic.onpointercancel=mic.onlostpointercapture=e=>{if(holding===e.pointerId)end(true)};
 window.addEventListener('keydown',e=>{
- if(powDialog.open)return;
+ if(powDialog.open||notesDialog.open)return;
  if(e.key==='Escape'){end(true);if(preview)send('cancel')}
  if((e.altKey&&e.code==='Space')||(e.target===mic&&['Space','Enter'].includes(e.code))){
   e.preventDefault();if(!e.repeat)begin(e.code);

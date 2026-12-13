@@ -25,7 +25,10 @@ function html(view) {
     .replaceAll('{{logo}}',resource('obuolys.png')).replace('{{css}}',resource('style.css')).replace('{{js}}',resource('app.js'));
 }
 function activate(context) {
-  require('./updates.cjs').registerUpdates(vscode,context);
+  const updates=require('./updates.cjs').registerUpdates(vscode,context,{
+    appearance:require('./appearance.cjs').registerAppearance(vscode,context),
+    showNotes:payload=>show().showNotes(payload)
+  });
   const providers=ai.discover();
   const chats=new Set();
   let number=1;
@@ -36,7 +39,7 @@ function activate(context) {
   function openChat(agent){
     const title=chats.size?'Pokalbis '+(++number):'PO-Code';
     const chat=createChat(context,providers,agent,title,{
-      openChat,activateChat,close:chat=>chats.delete(chat),
+      openChat,activateChat,close:chat=>chats.delete(chat),onReady:updates.onReady,
       updatePow:()=>{for(const tab of chats)tab.updatePow()}
     });
     activateChat(chat);
@@ -77,6 +80,18 @@ function createChat(context,providers,agent,title,tabs) {
   let pow=activePow();
   let history=[];
   const post=data=>panel?.webview.postMessage(data);
+  let ready=false,notes;
+  function finishNotes(approved=false){
+    notes?.resolve(approved && notes.message.view==='preview' && panel?.visible===true);
+    notes=undefined;
+  }
+  async function sendNotes(){
+    const request=notes;
+    try{
+      if(await post(request.message))return;
+    }catch{ /* The tab closed during delivery. */ }
+    if(notes===request)finishNotes();
+  }
   const notify=text=>post({kind:'error',text});
   function reset(){
     stop();
@@ -89,6 +104,13 @@ function createChat(context,providers,agent,title,tabs) {
   }
   const tab={
     listen,reveal:()=>panel?.reveal(),dispose:()=>panel?.dispose(),
+    showNotes(payload){
+      finishNotes();
+      return new Promise(resolve=>{
+        notes={resolve,message:{kind:'notes',id:randomBytes(16).toString('hex'),...payload}};
+        if(ready)void sendNotes();
+      });
+    },
     updatePow(){
       const root=activePow();
       if(pow!==root){
@@ -104,7 +126,7 @@ function createChat(context,providers,agent,title,tabs) {
   panel.iconPath=Uri.file(path.join(__dirname,'media','obuolys.png'));
   const disposing=[];
   panel.onDidDispose(()=>{
-    panel=undefined;tabs.close(tab);reset();
+    finishNotes();panel=undefined;tabs.close(tab);reset();
     while(disposing.length)disposing.pop().dispose();
   },null,disposing);
   panel.onDidChangeViewState(()=>{
@@ -239,7 +261,14 @@ function createChat(context,providers,agent,title,tabs) {
     if(!m||typeof m.type!=='string')return;
     const text=typeof m.text==='string'?m.text.trim().slice(0,16000):'';
     switch(m.type){
-      case 'ready':return state(title!=='PO-Code');
+      case 'ready':
+        ready=true;
+        state(title!=='PO-Code');
+        if(notes)return sendNotes();
+        return tabs.onReady();
+      case 'notesClosed':
+        if(notes && m.id===notes.message.id)finishNotes(m.approve===true);
+        return;
       case 'updates':return run('poCode.updateMenu');
       case 'new':tabs.openChat(selected);return;
       case 'folder':return run('workbench.action.files.openFolder');

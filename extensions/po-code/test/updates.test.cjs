@@ -55,6 +55,52 @@ test('does not keep truncated or changed installers',async t=>{
 	assert.equal(fs.readdirSync(dir).length,platforms.length);
 });
 
+test('only signed notes for the offered version can be previewed, older feeds remain readable',t=>{
+	const {files,feed}=fixture(t);
+	const notes='## 0.10.0 – 2026-12-13\n### Naujos funkcijos\n- Skaityti.';
+	const target='linux-x64';
+	const select=value=>selectUpdate(value,config,'0.1.0',target);
+	assert.equal(select(feed).notes,undefined);
+	const signed=createFeed(config,'0.10.0',files,privateKey,notes);
+	assert.equal(select(signed).notes.groups[0].items[0],'Skaityti.');
+	assert.throws(()=>select({...signed,data:signed.data.replace('Skaityti','Rašyti')}),/parašo/);
+	assert.throws(()=>createFeed(config,'0.10.0',files,privateKey,notes.replace('0.10.0','0.9.9')),/versija/);
+	assert.throws(()=>createFeed(config,'0.10.0',files,privateKey,notes+'x'.repeat(65536)),/per ilgas/);
+});
+
+test('local history works offline, upgrades are shown once and downgrades keep the newest seen version',async t=>{
+	const current=require('../package.json').version;
+	const subscriptions=[],views=[],commands={},prefs=new Map();
+	t.after(()=>subscriptions.forEach(d=>d.dispose()));
+	const disposable={dispose(){}};
+	const start=()=>registerUpdates({
+		window:{showWarningMessage:assert.fail},
+		commands:{registerCommand:(k,fn)=>{commands[k]=fn;return disposable}},
+		workspace:{onDidChangeConfiguration:()=>disposable}
+	},{subscriptions,globalState:{get:k=>prefs.get(k),update:(k,v)=>prefs.set(k,v)}},
+	{channel:{},showNotes:data=>views.push(data),request:assert.fail});
+	await start().onReady();
+	assert.equal(prefs.get('po.lastVersion'),current);
+	assert.equal(views.length,0);
+	prefs.set('po.lastVersion','0.1.0');
+	const app=start();
+	await Promise.all([app.onReady(),app.onReady()]);
+	await start().onReady();
+	assert.deepEqual(views.map(v=>v.view),['current']);
+	prefs.set('po.lastVersion','9999.0.0');
+	await start().onReady();
+	assert.equal(prefs.get('po.lastVersion'),'9999.0.0');
+	await commands['poCode.versionHistory']();
+	await commands['poCode.whatsNew']();
+	assert.deepEqual(views.map(v=>v.view),['current','history','current']);
+	assert.equal(views[1].entries.at(-1).version,'0.1.0');
+	assert.equal(views[1].entries[0].version,current);
+	prefs.delete('po.lastVersion');
+	prefs.set('po.lastChecked',Date.now());
+	await start().onReady();
+	assert.equal(views.length,4);
+});
+
 test('an unconfigured development build explains its status without requesting a download',async t=>{
 	const commands={};
 	const displayed=[];
@@ -83,7 +129,8 @@ test('daily checks respect opt-out, defer installation and only open verified pa
 	const name=packageName(next,target,'pkg');
 	const file=path.join(dir,name);
 	fs.copyFileSync(files[0],file);
-	const feed=createFeed(config,next,[file],privateKey);
+	const feed=createFeed(config,next,[file],privateKey,'## '+next+' – 2026-12-13\n### Saugumas\n- Tikrinamas parašas.');
+	let acceptPreview=false;
 	const menu={};
 	const opened=[];
 	const requests=[];
@@ -113,6 +160,13 @@ test('daily checks respect opt-out, defer installation and only open verified pa
 		ProgressLocation:{Notification:15}
 	},{subscriptions,globalState:{get:key=>state.get(key)??0,update:(key,value)=>state.set(key,value)}},{
 		channel:config,platform:target,directory:dir,
+		showNotes:async data=>{
+			assert.deepEqual(Object.keys(data).sort(),['current','entries','size','view']);
+			assert.equal(data.view,'preview');
+			assert.equal(data.entries[0].version,next);
+			assert.equal(data.entries[0].groups[0].items[0],'Tikrinamas parašas.');
+			return acceptPreview;
+		},
 		request:async url=>{
 			requests.push(url);
 			return new Response(url.endsWith(name)?fs.readFileSync(file):JSON.stringify(feed));
@@ -132,10 +186,17 @@ test('daily checks respect opt-out, defer installation and only open verified pa
 	time+=24*3600000;
 	await app.checkIfDue();
 	assert.equal(requests.length,2);
-	answer='Atsisiųsti ir diegti';
+	answer='Peržiūrėti pakeitimus';
 	await menu['poCode.checkUpdates']();
-	assert.equal(requests.length,4);
+	assert.equal(requests.length,3);
+	assert.deepEqual(opened,[]);
+	acceptPreview=true;
+	await menu['poCode.checkUpdates']();
+	assert.equal(requests.length,5);
 	assert.equal(opened.length,1);
 	assert.equal(path.basename(opened[0]),name);
 	assert.deepEqual(fs.readFileSync(opened[0]),fs.readFileSync(file));
+	answer='Atsisiųsti ir diegti';
+	await menu['poCode.checkUpdates']();
+	assert.equal(opened.length,2);
 });

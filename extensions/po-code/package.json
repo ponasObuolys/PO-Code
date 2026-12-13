@@ -4,7 +4,7 @@
   "icon": "media/obuolys.png",
   "description": "Lietuviška projekto darbo vieta",
   "publisher": "ponas-obuolys",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "engines": {
     "vscode": "^1.100.0"
   },
@@ -18,17 +18,43 @@
     }
   },
   "contributes": {
+    "themes": [
+      {
+        "id": "PO-Code tamsi",
+        "label": "PO-Code tamsi",
+        "uiTheme": "vs-dark",
+        "path": "./themes/dark.json"
+      },
+      {
+        "id": "PO-Code šviesi",
+        "label": "PO-Code šviesi",
+        "uiTheme": "vs",
+        "path": "./themes/light.json"
+      }
+    ],
     "configurationDefaults": {
       "terminal.integrated.initialHint": false
     },
     "commands": [
+      {
+        "command": "poCode.appearance",
+        "title": "PO-Code: Išvaizda"
+      },
       {
         "command": "poCode.checkUpdates",
         "title": "PO-Code: Ieškoti naujinimų"
       },
       {
         "command": "poCode.updateMenu",
-        "title": "PO-Code: Naujinimų nuostatos"
+        "title": "PO-Code: Nustatymai"
+      },
+      {
+        "command": "poCode.whatsNew",
+        "title": "PO-Code: Kas naujo?"
+      },
+      {
+        "command": "poCode.versionHistory",
+        "title": "PO-Code: Versijų istorija"
       },
       {
         "command": "poCode.open",
@@ -49,6 +75,14 @@
     "configuration": {
       "title": "PO-Code",
       "properties": {
+        "poCode.appearance": {
+          "type": "string",
+          "scope": "application",
+          "default": "system",
+          "enum": ["system", "dark", "light"],
+          "enumItemLabels": ["Pagal sistemą", "Tamsi", "Šviesi"],
+          "description": "Pasirink pokalbio, redaktoriaus, skydelių ir terminalo spalvų temą."
+        },
         "poCode.automaticUpdates": {
           "type": "boolean",
           "scope": "application",

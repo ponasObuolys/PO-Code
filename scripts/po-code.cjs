@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 const base=path.join(root,'.build','electron');
 const binary=path.join(base,process.platform==='darwin'?'PO-Code.app/Contents/MacOS/PO-Code':process.platform==='win32'?'PO-Code.exe':'po-code');
 const defaults={
- 'workbench.colorTheme':'Default Light Modern',
+ ...require('../extensions/po-code/appearance.cjs').defaults,
  'workbench.startupEditor':'none',
  'workbench.secondarySideBar.defaultVisibility':'hidden',
  'workbench.activityBar.location':'hidden',

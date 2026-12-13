@@ -13,19 +13,7 @@ const extensions = {darwin:['pkg'], win32:['msi'], linux:['deb','rpm']};
 const current = require('./package.json').version;
 const channel = require('./update-channel.json');
 
-function parseVersion(value) {
-	if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/.test(value)) {
-		throw Error('Netinkamas versijos numeris.');
-	}
-	return value.split('.').map(Number);
-}
-
-function newer(candidate, installed) {
-	const next = parseVersion(candidate);
-	const from = parseVersion(installed);
-	const i = next.findIndex((v,index) => v !== from[index]);
-	return i !== -1 && next[i] > from[i];
-}
+const {parseVersion,newer,parseEntry,history} = require('./changelog.cjs');
 
 function validateChannel(config) {
 	if (!/^[\w-]+\/[\w.-]+$/.test(config.repository) || /\/\.{1,2}$/.test(config.repository) ||
@@ -43,7 +31,7 @@ function packageName(version,platform,ext) {
 	return 'PO-Code-v'+version+'-'+platform+'.'+ext;
 }
 
-// The signed document contains only sizes, hashes and formats. It cannot supply a host, path or executable argument.
+// Notes are display-only. The signed document cannot supply a host, path or executable argument.
 function selectUpdate(envelope, config, installed, platform) {
 	validateChannel(config);
 	if (typeof envelope?.data !== 'string' || typeof envelope.signature !== 'string' ||
@@ -61,7 +49,9 @@ function selectUpdate(envelope, config, installed, platform) {
 	if (!Number.isSafeInteger(asset.bytes) || asset.bytes<=0 || asset.bytes>maxBytes ||
 		typeof asset.sha256!=='string' || !/^[0-9a-f]{64}$/.test(asset.sha256)) throw Error('Netinkami naujinimo duomenys.');
 	const url = 'https://github.com/'+config.repository+'/releases/download/v'+data.version+'/'+name;
-	return {name,version:data.version,url,bytes:asset.bytes,sha256:asset.sha256};
+	// Older format-1 releases have no notes. Never render anything before verifying the envelope.
+	const notes=data.notes===undefined?undefined:parseEntry(data.notes,data.version);
+	return {name,version:data.version,url,bytes:asset.bytes,sha256:asset.sha256,notes};
 }
 
 async function *bytes(url,limit,signal,request) {
@@ -134,6 +124,25 @@ function registerUpdates(vscode,context,services={}) {
 	const state=context.globalState;
 	const lifetime=new AbortController();
 	let busy=false;
+	let started=false;
+
+	function showLocal(view){
+		try{
+			return services.showNotes({view,current,entries:history()});
+		}catch{
+			return window.showWarningMessage('Nepavyko perskaityti „PO-Code“ versijų istorijos.');
+		}
+	}
+
+	async function onReady(){
+		if(started)return;
+		started=true;
+		const previous=state.get('po.lastVersion');
+		// Earlier builds did not record their version. A completed check identifies an existing profile.
+		const upgraded=previous?newer(current,previous):!!state.get('po.lastChecked');
+		if(!previous||upgraded)await state.update('po.lastVersion',current);
+		if(upgraded&&!lifetime.signal.aborted)void showLocal('current');
+	}
 
 	async function run(manual=false) {
 		if (!configured) {
@@ -152,8 +161,15 @@ function registerUpdates(vscode,context,services={}) {
 				return;
 			}
 			const approve='Atsisiųsti ir diegti';
-			const result=await window.showInformationMessage('Yra „PO-Code“ naujinimas '+current+' → '+update.version+' ('+Math.ceil(update.bytes/1048576)+' MB).',approve,'Vėliau');
-			if(result!==approve || lifetime.signal.aborted)return;
+			const preview='Peržiūrėti pakeitimus';
+			const size=Math.ceil(update.bytes/1048576)+' MB';
+			const result=await window.showInformationMessage('Yra „PO-Code“ naujinimas '+current+' → '+update.version+' ('+size+').',
+				...(update.notes?[preview]:[]),approve,'Vėliau');
+			if(lifetime.signal.aborted)return;
+			if(result===preview&&update.notes){
+				const accepted=await services.showNotes({view:'preview',current,entries:[update.notes],size});
+				if(accepted!==true||lifetime.signal.aborted)return;
+			}else if(result!==approve)return;
 			await window.withProgress({location:vscode.ProgressLocation.Notification,title:'Atsisiunčiu ir tikrinu „PO-Code“ naujinimą…',cancellable:true},async(_,token)=>{
 				const controller=new AbortController();
 				const listener=token.onCancellationRequested(()=>controller.abort());
@@ -178,9 +194,14 @@ function registerUpdates(vscode,context,services={}) {
 
 	async function menu(){
 		const choice=await window.showQuickPick([
+			{label:'Išvaizda',description:services.appearance.label(),id:'appearance'},
+			{label:'Kas naujo?',description:'Versija '+current,id:'current'},
+			{label:'Versijų istorija',description:'Visi pakeitimai',id:'history'},
 			{label:'Ieškoti naujinimų',description:configured?'„GitHub“ leidimai':'Leidimų šaltinis dar neprijungtas',id:'check'},
 			{label:enabled()?'Išjungti automatinę patikrą':'Įjungti automatinę patikrą',description:'Tikrinama kartą per parą',id:'toggle'}
-		],{title:'PO-Code '+current+' · Naujinimai'});
+		],{title:'PO-Code '+current+' · Nustatymai'});
+		if(choice?.id==='appearance')return services.appearance.choose();
+		if(choice?.id==='current'||choice?.id==='history')return showLocal(choice.id);
 		if(choice?.id==='check')await run(true);
 		if(choice?.id==='toggle')await config().update('automaticUpdates',!enabled(),ConfigurationTarget.Global);
 	}
@@ -188,11 +209,13 @@ function registerUpdates(vscode,context,services={}) {
 	const timer=configured?setInterval(()=>void run(),3600000):undefined;
 	const initial=configured?setTimeout(()=>void run(),10000):undefined;
 	context.subscriptions.push(
+		commands.registerCommand('poCode.whatsNew',()=>showLocal('current')),
+		commands.registerCommand('poCode.versionHistory',()=>showLocal('history')),
 		commands.registerCommand('poCode.checkUpdates',()=>run(true)),
 		commands.registerCommand('poCode.updateMenu',menu),
 		workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('poCode.automaticUpdates')&&enabled())void run();}),
 		{dispose(){clearInterval(timer);clearTimeout(initial);lifetime.abort();}}
 	);
-	return {checkIfDue:()=>run()};
+	return {checkIfDue:()=>run(),onReady};
 }
 module.exports={registerUpdates,check,download,newer,selectUpdate,packageName,validateChannel,feedName};

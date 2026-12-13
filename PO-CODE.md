@@ -65,11 +65,19 @@ Mygtukų bandymas `node scripts/po-controls.cjs` naudoja „Playwright“ naršy
 
 [Leidimų tvarka](LEIDIMAI.md) · [Pakeitimų žurnalas](CHANGELOG.md) · [Vertimų ir komponentų šaltiniai](resources/po-code/NOTICE.md)
 
+## Išvaizda ir versijų istorija
+
+Spustelėk **PO-Code** viršutiniame kairiajame kampe arba paspausk F1 ir pasirink „PO-Code: Nustatymai“.
+
+- **Išvaizda** keičia pokalbio, redaktoriaus, skydelių ir terminalo spalvas. Numatytasis režimas **Pagal sistemą** prisitaiko prie kompiuterio temos. Pasirinkus **Tamsi** arba **Šviesi**, tema išlieka ir kitą kartą paleidus programą.
+- **Kas naujo?** rodo įdiegtos versijos pakeitimus. Atnaujinus programą šis langas atsiveria vieną kartą. Pirmą kartą naudojant naują profilį jis lieka užvertas.
+- **Versijų istorija** leidžia pasirinkti versiją ir be interneto perskaityti jos aprašymą. Visus įrašus taip pat rasi [„GitHub“ pakeitimų žurnale](CHANGELOG.md).
+
 ## Naujinimai
 
-Spustelėk **PO-Code** pavadinimą prie versijos numerio. Gali iškart ieškoti naujinimų arba įjungti ir išjungti automatinę patikrą. Tos pačios parinktys pasiekiamos per F1 komandomis „PO-Code: Ieškoti naujinimų“ ir „PO-Code: Naujinimų nuostatos“.
+Programa kartą per parą tikrina, ar yra naujesnė versija. Nustatymuose gali išjungti automatinę patikrą arba pasirinkti **Ieškoti naujinimų**.
 
-Kai prijungtas leidimų šaltinis, programa kartą per parą tikrina, ar yra naujesnė versija. Ji patikrina leidimo parašą ir pasiūlo rinktis „Atsisiųsti ir diegti“ arba „Vėliau“. Prieš atverdama sistemos diegimo programą, patikrina atsisiųsto failo dydį ir kontrolinę sumą. Išjungus automatinę patikrą lieka rankinė paieška.
+Gavęs pasiūlymą atnaujinti programą, pasirink **Peržiūrėti pakeitimus**. Programa parodys pasirašytą naujos versijos aprašymą, jei jis pridėtas prie leidimo. Pasirinkus **Vėliau** arba užvėrus langą, diegiklis neatsisiunčiamas. Pasirinkus **Atsisiųsti ir diegti**, programa atsisiunčia failą, patikrina jo dydį bei kontrolinę sumą ir atveria sistemos diegiklį.
 
 Nuo 0.3.0 naudojamas [„PO-Code“ leidimų kanalas](https://github.com/ponasObuolys/PO-Code/releases). Kol yra tik juodraštis, programa nesiūlo diegti naujinimo. [Leidimų tvarka](LEIDIMAI.md#automatiniai-naujinimai).
 

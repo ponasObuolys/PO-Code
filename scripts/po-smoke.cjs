@@ -77,7 +77,7 @@ async function smoke() {
 			await window.keyboard.press('Escape');
 		}
 		const click = action => panel.locator('[data-go="' + action + '"]').first().click();
-		assert.equal(await panel.locator('button').count(),22);
+		assert.equal(await panel.locator('button').count(),26);
 		assert.equal(await panel.locator('#open').isVisible(),direct);
 		const draft='Mano neišsiųsta užduotis';
 		await panel.locator('#prompt').fill(draft);
@@ -137,8 +137,35 @@ async function smoke() {
 		assert(content.includes(require('../product.json').poCodeVersion));
 		await click('updates');
 		await picture('updates');
-		assert.match(await window.locator('.quick-input-widget').first().innerText(), /Ieškoti naujinimų/);
-		await window.keyboard.press('Escape');
+		const picker=window.locator('.quick-input-widget').first();
+		const pick=label=>picker.getByText(label,{exact:true}).first().click();
+		assert.match(await picker.innerText(), /Ieškoti naujinimų/);
+		await pick('Kas naujo?');
+		await panel.locator('#notesDialog[open]').waitFor();
+		await picture('kas-naujo');
+		await panel.locator('#notesHistory').click();
+		await panel.selectOption('#notesVersion','0.1.0');
+		await panel.getByText('Ši versija neturėjo atskiros „Git“ žymos.').waitFor();
+		await panel.locator('#notesDone').click();
+		const appearance=async label=>{
+			await click('updates');
+			await pick('Išvaizda');
+			if(label==='Tamsi')await picture('isvaizda');
+			await pick(label);
+		};
+		const theme=async (type,color)=>{
+			await panel.locator('body.vscode-'+type).waitFor();
+			await window.waitForFunction(value=>getComputedStyle(document.querySelector('.monaco-workbench')).getPropertyValue('--vscode-editor-background').trim().toLowerCase()===value,color);
+		};
+		await appearance('Tamsi');
+		await theme('dark','#111827');
+		await window.mouse.move(1,1);
+		await picture('tamsi');
+		await click('updates');
+		await pick('Versijų istorija');
+		await panel.locator('#notesDialog[open]').waitFor();
+		await picture('istorija');
+		await panel.locator('#notesClose').click();
 		const sidebar=window.locator('.part.sidebar').first();
 		for(const action of ['files','changes']){
 			await click(action);
@@ -148,6 +175,33 @@ async function smoke() {
 			await click(action);
 			await sidebar.waitFor({state:'hidden'});
 		}
+		await appearance('Šviesi');
+		await theme('light','#ffffff');
+		await picture('sviesi');
+		await appearance('Pagal sistemą');
+		const prefs=path.join(profile,'profile/User/settings.json');
+		for(let i=0;i<60;i++){
+			const settings=JSON.parse(fs.readFileSync(prefs,'utf8'));
+			if(settings['window.autoDetectColorScheme']&&await app.evaluate(({nativeTheme})=>nativeTheme.themeSource==='system'))break;
+			await window.waitForTimeout(100);
+		}
+		assert.equal(JSON.parse(fs.readFileSync(prefs,'utf8'))['window.autoDetectColorScheme'],true);
+		assert.equal(await app.evaluate(({nativeTheme})=>nativeTheme.themeSource),'system');
+		// The workbench resets themeSource to 'system' when saving the window.
+		// Simulate the OS signal itself inside this disposable Electron process.
+		for(const type of ['dark','light']){
+			console.log('Tikrinamas sistemos temos pakeitimas',type);
+			await app.evaluate(({nativeTheme},type)=>{
+				Object.defineProperty(nativeTheme,'shouldUseDarkColors',{configurable:true,get:()=>type==='dark'});
+				nativeTheme.emit('updated');
+			},type);
+			await theme(type,type==='dark'?'#111827':'#ffffff');
+		}
+		await app.evaluate(({nativeTheme})=>{
+			delete nativeTheme.shouldUseDarkColors;
+			nativeTheme.emit('updated');
+		});
+		console.log('Patikrinta versijų istorija ir visi trys išvaizdos režimai.');
 
 		await window.evaluate(async base => {
 			const bytes = Uint8Array.from(atob(base), x => x.charCodeAt(0));
