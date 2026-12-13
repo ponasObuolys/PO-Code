@@ -1,0 +1,12 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <Bundle Name="PO-Code" Manufacturer="Ponas Obuolys" Version="$(var.Version)"
+          UpgradeCode="D393CF84-EEEF-4D0F-B630-C2E2B59AB5B4" IconSourceFile="resources\win32\code.ico"
+          Compressed="yes">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes"/>
+    </BootstrapperApplication>
+    <Chain>
+      <MsiPackage SourceFile="$(var.Installer)" Vital="yes"/>
+    </Chain>
+  </Bundle>
+</Wix>

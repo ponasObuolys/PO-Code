@@ -25,6 +25,7 @@ const ext = {darwin:'pkg',win32:'msi',linux:'deb'}[platform];
 const name = packageName(version, target, ext);
 const release = path.resolve('.build/release/v' + version);
 const installer = path.join(release,name);
+const alternate = path.join(release,packageName(version,target,{darwin:'dmg',win32:'exe',linux:'rpm'}[platform]));
 const mac = platform === 'darwin';
 const linux = platform === 'linux';
 const runtime = path.resolve('.build/electron');
@@ -46,7 +47,7 @@ const id = product.darwinBundleIdentifier;
 require('./po-version.cjs').verify('v'+version);
 validateChannel(require('../extensions/po-code/update-channel.json'));
 assert(fs.existsSync(path.join(output,'vs/workbench/workbench.desktop.main.js')));
-assert(!fs.existsSync(installer),'Šios versijos diegiklis jau yra. Jis neperrašomas.');
+assert(!fs.existsSync(installer)&&!fs.existsSync(alternate),'Šios versijos diegiklis jau yra. Jis neperrašomas.');
 fs.mkdirSync(release,{recursive:true});
 console.log('Ruošiamas paketas',name,stage);
 
@@ -165,6 +166,10 @@ if(mac) {
 	run('plutil','-convert','xml1',componentsPlist);
 	run('pkgbuild','--root',path.dirname(image),'--component-plist',componentsPlist,'--install-location','/Applications',
 		'--identifier',id,'--version',version,'--ownership','recommended',installer);
+	// Add the Finder shortcut only after creating the separate updater package.
+	fs.symlinkSync('/Applications',path.join(stage,'payload/Applications'));
+	run('hdiutil','create','-volname','PO-Code','-srcfolder',path.dirname(image),'-fs','HFS+','-format','UDZO',alternate);
+	run('hdiutil','verify',alternate);
 } else if(linux){
 	const deb=path.join(stage,'deb');
 	const cpu={x64:'amd64',arm64:'arm64'}[arch];
@@ -185,8 +190,16 @@ if(mac) {
 	fs.chmodSync(path.join(image,'chrome-sandbox'),0o4755);
 	run('dpkg-deb','--root-owner-group','-Zxz','-z3','--build',deb,installer);
 	run('dpkg-deb','--info',installer);
+	const rpm=path.join(stage,'rpm');
+	const rpmArch={x64:'x86_64',arm64:'aarch64'}[arch];
+	run('rpmbuild','-bb','--define','_topdir '+rpm,'--define','po_source '+deb,
+		'--define','po_version '+version,'resources/po-code/po-code.spec');
+	fs.renameSync(path.join(rpm,'RPMS',rpmArch,'po-code-'+version+'-1.'+rpmArch+'.rpm'),alternate);
+	run('rpm','-K',alternate);
 } else {
 	run('wix','build','resources/po-code/Installer.wxs','-arch',arch,'-d','Version='+version,'-d','Files='+image,
 		'-intermediateFolder',path.join(stage,'wix'),'-o',installer);
+	run('wix','build','resources/po-code/Bundle.wxs','-arch',arch,'-ext','WixToolset.Bal.wixext',
+		'-d','Version='+version,'-d','Installer='+installer,'-intermediateFolder',path.join(stage,'bundle'),'-o',alternate);
 }
-console.log('Diegiklis parengtas',installer);
+console.log('Diegikliai parengti',installer,alternate);

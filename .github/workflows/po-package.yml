@@ -86,11 +86,12 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbfile-dev libsecret-1-dev libkrb5-dev libgtk-3-dev libgbm-dev
+          sudo apt-get install -y libxkbfile-dev libsecret-1-dev libkrb5-dev libgtk-3-dev libgbm-dev rpm cpio
       - name: Parengti Windows
         if: runner.os == 'Windows'
         run: |
           dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.Bal.wixext/5.0.2
           pnpm run preinstall
       - name: Įdiegti priklausomybes
         run: pnpm install --frozen-lockfile
@@ -133,12 +134,35 @@ jobs:
           $exe = Get-ChildItem -LiteralPath $target -Recurse -Filter PO-Code.exe -File
           if (@($exe).Count -ne 1) { throw 'MSI pakete nerasta programa.' }
           "CHECK_APP=$($exe.DirectoryName)\resources\app" >> $env:GITHUB_ENV
+      - name: Patikrinti EXE diegiklį laikinoje sistemoje
+        if: runner.os == 'Windows' && hashFiles('resources/po-code/Bundle.wxs') != ''
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path ".build/release/$env:TAG/PO-Code-$env:TAG-win32-x64.exe").Path
+          $task = Start-Process -FilePath $setup -ArgumentList '/quiet /norestart' -Wait -PassThru
+          if ($task.ExitCode) { throw "EXE diegimo klaida $($task.ExitCode)" }
+          $app = Join-Path $env:ProgramFiles 'PO-Code'
+          if (!(Test-Path "$app\PO-Code.exe")) { throw 'Nerasta įdiegta programa.' }
+          if ((Get-FileHash "$app\resources\app\product.json").Hash -ne (Get-FileHash "$env:CHECK_APP\product.json").Hash) { throw 'Nesutampa EXE ir MSI versijos.' }
+          "CHECK_APP=$app\resources\app" >> $env:GITHUB_ENV
       - name: Išpakuoti ir patikrinti DEB
         if: runner.os == 'Linux'
         run: |
           dpkg-deb --extract ".build/release/$TAG/PO-Code-$TAG-linux-x64.deb" "$RUNNER_TEMP/test-po"
           test -x "$RUNNER_TEMP/test-po/opt/po-code/po-code"
           echo "CHECK_APP=$RUNNER_TEMP/test-po/opt/po-code/resources/app" >> "$GITHUB_ENV"
+      - name: Patikrinti RPM turinį ir palyginti su DEB
+        if: runner.os == 'Linux' && hashFiles('resources/po-code/po-code.spec') != ''
+        run: |
+          rpmfile="$PWD/.build/release/$TAG/PO-Code-$TAG-linux-x64.rpm"
+          rpm -K "$rpmfile"
+          mkdir "$RUNNER_TEMP/test-rpm"
+          cd "$RUNNER_TEMP/test-rpm"
+          rpm2cpio "$rpmfile" | cpio -idm --quiet
+          test -x opt/po-code/po-code
+          test -f opt/po-code/resources/app/po-rpm
+          test ! -f "$CHECK_APP/po-rpm"
+          diff -qr --no-dereference --exclude=po-rpm opt/po-code "$RUNNER_TEMP/test-po/opt/po-code"
       - name: Patikrinti išpakuotą programą ir vietinį kalbos atpažinimą
         if: runner.os != 'macOS'
         shell: bash
@@ -171,8 +195,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-          name=$(node -p "'PO-Code-'+process.env.TAG+'-'+process.platform+'-'+process.arch+'.'+({win32:'msi',linux:'deb',darwin:'pkg'})[process.platform]")
-          file=".build/release/$TAG/$name"
-          test -s "$file"
-          node -e "require('node:fs').createReadStream(process.argv[1]).pipe(require('node:crypto').createHash('sha256')).setEncoding('hex').on('data', hash => console.log(hash, process.argv[1]))" "$file"
-          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "$file"
+          base=$(node -p "'PO-Code-'+process.env.TAG+'-'+process.platform+'-'+process.arch")
+          formats=$(node -p "({win32:'msi exe',linux:'deb rpm',darwin:'pkg dmg'})[process.platform]")
+          files=()
+          for ext in $formats; do
+            file=".build/release/$TAG/$base.$ext"
+            if [[ ! -f resources/po-code/Bundle.wxs && ! -f "$file" ]]; then continue; fi
+            test -s "$file"
+            sha256sum "$file"
+            files+=("$file")
+          done
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" "${files[@]}"

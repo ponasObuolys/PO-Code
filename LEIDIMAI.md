@@ -47,7 +47,16 @@ Prieš skelbiant diegimo paketus dar reikia juos surinkti, pasirašyti ir išban
 
 ### Diegikliai
 
-Paruošus švarią pažymėtos redakcijos kopiją ir [priklausomybes](PO-CODE.md#surinkimas), komandos vykdomos kiekvienoje tikslinėje sistemoje. „Windows“ reikia „WiX“ 5, „Linux“ – „dpkg-deb“, o „Mac“ – „Xcode“ komandų eilutės įrankių. Įtraukiama šiai sistemai skirta „Node.js“ vykdymo aplinka ir patikrintas „LIEPA-3“ modelis.
+Paruošus švarią pažymėtos redakcijos kopiją ir [priklausomybes](PO-CODE.md#surinkimas), komandos vykdomos kiekvienoje tikslinėje sistemoje. „Windows“ reikia „WiX“ 5.0.2 su tos pačios versijos „WixToolset.Bal.wixext“, „Linux“ – „dpkg-deb“, „rpmbuild“ ir „cpio“, o „Mac“ – „Xcode“ komandų eilutės įrankių. Įtraukiama šiai sistemai skirta „Node.js“ vykdymo aplinka ir patikrintas „LIEPA-3“ modelis.
+
+| Sistema | Svetainės failas | Naujinimas |
+| --- | --- | --- |
+| „Mac“ su „Apple“ lustu | DMG su programa ir nuoroda į „Applications“ | PKG |
+| „Windows“ x64 | EXE su įtrauktu MSI | EXE, ankstesnėms versijoms MSI |
+| „Debian“ ir „Ubuntu“ x64 | DEB | DEB |
+| „Fedora“ x64 | RPM | RPM |
+
+Prieš skelbdamas patikrink visus šešis failus. Su įprastais platformos raktais lieka PKG, MSI ir DEB. DMG, EXE ir RPM raktai apraše papildomi atitinkamai `-dmg`, `-exe` ir `-rpm`. RPM pakete esanti žyma `resources/app/po-rpm` leidžia programai parinkti tinkamą kito naujinimo formatą.
 
 ```sh
 pnpm run electron
@@ -63,11 +72,11 @@ node scripts/po-package.mjs
 
 [Kanalo nuostatose](extensions/po-code/update-channel.json) yra „GitHub“ saugykla ir viešasis „Ed25519“ raktas. Privatusis raktas sukurtas leidėjo „Mac“ raktinėje. Jo nėra nei šaltiniuose, nei „GitHub Actions“. Prieš keičiant kompiuterį suplanuok saugų rakto perkėlimą arba ankstesniu raktu patvirtintą pereinamąjį leidimą. Jei rakto nėra, pasirašymas sustoja. Naujo rakto kūrimas nepakeičia anksčiau įdiegtų programų pasitikėjimo.
 
-Pasirašymui naudok patikrintą vietinę priemonę `.build/po-key`. Ją galima sukompiliuoti komanda `swiftc -O scripts/po-key.swift -o .build/po-key`. Komanda `.build/po-key public` parodo tik viešąją dalį. Prieš pasirašant turi sutapti žyma, versija, švari darbo kopija ir visų tikslinių sistemų paketai. Pavyzdys skirtas 0.3.0.
+Pasirašymui naudok patikrintą vietinę priemonę `.build/po-key`. Ją galima sukompiliuoti komanda `swiftc -O scripts/po-key.swift -o .build/po-key`. Komanda `.build/po-key public` parodo tik viešąją dalį. Prieš pasirašant turi sutapti žyma, versija, švari darbo kopija ir visų tikslinių sistemų paketai. Pavyzdys skirtas 0.6.0.
 
 ```sh
-node scripts/po-version.cjs release v0.3.0
-node scripts/po-updates.cjs sign-keychain .build/release/v0.3.0/PO-Code-v0.3.0-*.{pkg,msi,deb}
+node scripts/po-version.cjs release v0.6.0
+node scripts/po-updates.cjs sign-keychain .build/release/v0.6.0/PO-Code-v0.6.0-*.{dmg,pkg,exe,msi,deb,rpm}
 ```
 
-Pasirašytas failas `.build/release/v0.3.0/PO-Code-update.json` turi būti įkeltas į tą patį juodraštį kaip diegikliai. Peržiūrėk aprašą, patikrink failų vientisumą ir naujinimą iš ankstesnės versijos. Tik paskelbus stabilų leidimą programa jį ras adresu [PO-Code-update.json](https://github.com/ponasObuolys/PO-Code/releases/latest/download/PO-Code-update.json). Paskelbimui reikia atskiro patvirtinimo.
+Pasirašytas failas `.build/release/v0.6.0/PO-Code-update.json` turi būti įkeltas į tą patį juodraštį kaip diegikliai. Peržiūrėk aprašą, patikrink failų vientisumą ir naujinimą iš ankstesnės versijos. Tik paskelbus stabilų leidimą programa jį ras adresu [PO-Code-update.json](https://github.com/ponasObuolys/PO-Code/releases/latest/download/PO-Code-update.json). Paskelbimui reikia atskiro patvirtinimo.

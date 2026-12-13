@@ -5,7 +5,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const assert=require('node:assert/strict');
 const test=require('node:test');
-const {selectUpdate,check,download,newer,packageName,registerUpdates}=require('../updates.cjs');
+const {selectUpdate,check,download,newer,packageName,registerUpdates,updateTarget}=require('../updates.cjs');
 const {createFeed}=require('../../../scripts/po-updates.cjs');
 
 const {publicKey,privateKey}=crypto.generateKeyPairSync('ed25519');
@@ -33,6 +33,27 @@ test('signed release selects the correct installer on each platform without cont
 		const file=await download(update,undefined,async()=>new Response(fs.readFileSync(files[i])),dir);
 		assert.deepEqual(fs.readFileSync(file),fs.readFileSync(files[i]));
 	}
+});
+
+test('direct installers coexist with legacy update packages and never switch the Linux format',t=>{
+	const {dir,files}=fixture(t);
+	const formats=[['darwin-arm64','dmg'],['win32-x64','exe'],['linux-x64','rpm']];
+	for(const [platform,ext] of formats){
+		const file=path.join(dir,packageName('0.10.0',platform,ext));
+		fs.writeFileSync(file,ext);
+		files.push(file);
+	}
+	const feed=createFeed(config,'0.10.0',files,privateKey);
+	const select=target=>selectUpdate(feed,config,'0.5.0',target).name;
+	for(const [platform,ext] of platforms)assert.equal(select(platform),packageName('0.10.0',platform,ext));
+	for(const [platform,ext] of formats)assert.equal(select(platform+'-'+ext),packageName('0.10.0',platform,ext));
+	assert.ok(select(updateTarget('linux','x64',true)).endsWith('.rpm'));
+	assert.ok(select(updateTarget('linux','x64',false)).endsWith('.deb'));
+	assert.ok(select(updateTarget('win32','x64')).endsWith('.exe'));
+	assert.ok(select(updateTarget('darwin','arm64')).endsWith('.pkg'));
+	assert.throws(()=>createFeed(config,'0.10.0',[...files,files.at(-1)],privateKey),/Pasikartojantis/);
+	assert.throws(()=>packageName('0.10.0','darwin-arm64','exe'));
+	assert.throws(()=>packageName('0.10.0','win32-x64','dmg'));
 });
 
 test('rejects forged metadata, the wrong channel, invalid platform and rollbacks',t=>{

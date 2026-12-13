@@ -2,6 +2,21 @@
 
 ## Dar neišleista
 
+## 0.6.0 – 2026-12-13
+
+### Naujos funkcijos
+
+- „Mac“ su „Apple“ lustu skirta DMG disko atvaizdo rinkmena. Atverk ją ir nutempk „PO-Code“ į „Applications“ aplanką.
+- „Windows“ x64 naudotojai gali paleisti EXE diegiklį. „Linux“ x64 naudotojai gali rinktis DEB („Debian“, „Ubuntu“) arba RPM („Fedora“).
+
+### Patobulinimai
+
+- Svetainėje pasirinkus sistemą galima tiesiogiai atsisiųsti jai skirtą failą ir peržiūrėti SHA-256 kontrolinę sumą.
+
+### Pastabos
+
+- Tai bandomoji versija. „Apple“ nėra patvirtinusi programos. „Windows“ diegiklis neturi leidėjo sertifikato. Sistema gali įspėti arba neleisti paleisti programos.
+
 ## 0.5.0 – 2026-12-13
 
 ### Naujos funkcijos

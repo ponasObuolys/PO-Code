@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {verifyRelease}=require('./po-version.cjs');
-const {packageName,validateChannel,selectUpdate,feedName}=require('../extensions/po-code/updates.cjs');
+const {packageName,packageKey,validateChannel,selectUpdate,feedName}=require('../extensions/po-code/updates.cjs');
 const {poCodeVersion:version}=require('../product.json');
 const configFile=path.resolve(__dirname,'../extensions/po-code/update-channel.json');
 const channel=require(configFile);
@@ -14,8 +14,10 @@ function createFeed(config,version,assets,signingKey,notes) {
 	const packages={};
 	for(const asset of assets) {
 		const name=path.basename(asset);
-		const type=/-((?:darwin|win32|linux)-(?:x64|arm64))\.(pkg|msi|deb|rpm)$/.exec(name);
-		if(!type||name!==packageName(version,type[1],type[2])||packages[type[1]])throw Error('Netinkamas arba pasikartojantis diegimo paketas – '+name);
+		const type=/-((?:darwin|win32|linux)-(?:x64|arm64))\.(pkg|dmg|msi|exe|deb|rpm)$/.exec(name);
+		if(!type||name!==packageName(version,type[1],type[2]))throw Error('Netinkamas diegimo paketas – '+name);
+		const key=packageKey(type[1],type[2]);
+		if(packages[key])throw Error('Pasikartojantis diegimo paketas – '+name);
 		const hash=crypto.createHash('sha256');
 		const fd=fs.openSync(asset,'r');
 		const chunk=Buffer.alloc(1024*1024);
@@ -27,7 +29,7 @@ function createFeed(config,version,assets,signingKey,notes) {
 				bytes+=n;
 			}
 		}finally{fs.closeSync(fd);}
-		packages[type[1]]={ext:type[2],bytes,sha256:hash.digest('hex')};
+		packages[key]={ext:type[2],bytes,sha256:hash.digest('hex')};
 	}
 	if(!assets.length)throw Error('Reikia diegimo paketo.');
 	const data=JSON.stringify({format:1,product:'PO-Code',repository:config.repository,version,packages,notes});

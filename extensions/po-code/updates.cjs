@@ -9,7 +9,7 @@ const {spawn} = require('node:child_process');
 const feedName = 'PO-Code-update.json';
 const daily = 24 * 60 * 60 * 1000;
 const maxBytes = 2 ** 31;
-const extensions = {darwin:['pkg'], win32:['msi'], linux:['deb','rpm']};
+const extensions = {darwin:['pkg','dmg'], win32:['msi','exe'], linux:['deb','rpm']};
 const current = require('./package.json').version;
 const channel = require('./update-channel.json');
 
@@ -31,6 +31,18 @@ function packageName(version,platform,ext) {
 	return 'PO-Code-v'+version+'-'+platform+'.'+ext;
 }
 
+// Keep the original three keys for earlier updaters. Extra formats never change the file's platform.
+function packageKey(platform,ext){
+	return ['dmg','exe','rpm'].includes(ext)?platform+'-'+ext:platform;
+}
+
+function updateTarget(system,arch,rpm){
+	const platform=system+'-'+arch;
+	if(system==='linux'&&rpm)return packageKey(platform,'rpm');
+	if(system==='win32')return packageKey(platform,'exe');
+	return platform;
+}
+
 // Notes are display-only. The signed document cannot supply a host, path or executable argument.
 function selectUpdate(envelope, config, installed, platform) {
 	validateChannel(config);
@@ -45,7 +57,9 @@ function selectUpdate(envelope, config, installed, platform) {
 	if (!newer(data.version,installed)) return;
 	const asset = data.packages?.[platform];
 	if (!asset) throw Error('Šiai sistemai naujinimo paketas dar neparuoštas.');
-	const name = packageName(data.version,platform,asset.ext);
+	const target=platform.replace(/-(dmg|exe|rpm)$/,'');
+	const name = packageName(data.version,target,asset.ext);
+	if(target!==platform && platform!==packageKey(target,asset.ext))throw Error('Nesutampa paketo formatas.');
 	if (!Number.isSafeInteger(asset.bytes) || asset.bytes<=0 || asset.bytes>maxBytes ||
 		typeof asset.sha256!=='string' || !/^[0-9a-f]{64}$/.test(asset.sha256)) throw Error('Netinkami naujinimo duomenys.');
 	const url = 'https://github.com/'+config.repository+'/releases/download/v'+data.version+'/'+name;
@@ -104,6 +118,7 @@ async function download(update,signal,request=fetch,directory=os.tmpdir()) {
 
 function install(file) {
 	const [command,args]=process.platform==='darwin'?['/usr/bin/open',[file]]:
+		process.platform==='win32'&&file.endsWith('.exe')?[file,[]]:
 		process.platform==='win32'?[path.join(process.env.SystemRoot,'System32','msiexec.exe'),['/i',file]]:
 		['/usr/bin/xdg-open',[file]];
 	return new Promise((resolve,reject)=>{
@@ -116,7 +131,8 @@ function install(file) {
 function registerUpdates(vscode,context,services={}) {
 	const {window,commands,workspace,ConfigurationTarget}=vscode;
 	const source=services.channel ?? channel;
-	const platform=services.platform ?? process.platform+'-'+process.arch;
+	const platform=services.platform ?? updateTarget(process.platform,process.arch,
+		process.platform==='linux' && require('node:fs').existsSync(path.join(__dirname,'../../po-rpm')));
 	const config=()=>workspace.getConfiguration('poCode');
 	const enabled=()=>config().get('automaticUpdates',true);
 	let configured=false;
@@ -218,4 +234,4 @@ function registerUpdates(vscode,context,services={}) {
 	);
 	return {checkIfDue:()=>run(),onReady};
 }
-module.exports={registerUpdates,check,download,newer,selectUpdate,packageName,validateChannel,feedName};
+module.exports={registerUpdates,check,download,newer,selectUpdate,packageName,packageKey,updateTarget,validateChannel,feedName};
