@@ -198,6 +198,13 @@ jobs:
             console.log('PO-Code', product.commit, 'LIEPA-3 OK');
           });
           NODE
+      - name: Išbandyti agentų meniu ir terminalus įdiegtoje Windows programoje
+        if: runner.os == 'Windows' && hashFiles('scripts/po-agent-panel.cjs') != ''
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $env:PO_TEST_APP = Join-Path $env:ProgramFiles 'PO-Code\PO-Code.exe'
+          node scripts/po-agent-panel.cjs
       - name: Įkelti tik į esamą leidimo juodraštį
         shell: bash
         env:
