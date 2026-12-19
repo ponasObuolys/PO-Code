@@ -5,12 +5,18 @@ Bandomoji programa, pagrįsta „Code - OSS“ 1.150.0. „PO-Code“ langą kur
 ## Pirmas darbas
 
 1. Atverk projekto aplanką. Jei projektas tavo ir žinai, kas jame yra, patvirtink jo patikimumą. Nežinomus projektus gali naršyti ribotu režimu.
-2. Pasirink „Claude Code“ arba „Codex“. Programa ieško vietinių klientų. Prisijungimui skirtas mygtukas „Agento terminalas“. „PO-Code“ neprašo paskyrų slaptažodžių.
+2. Pasirink Claude Code arba Codex. Norėdamas prisijungti, spustelėk "Agento terminalas". PO-Code neprašo paskyrų slaptažodžių.
 3. **Aptarti** pateikia tekstą pasirinktam klientui planavimo arba skaitymo režimu. Paskutinės pokalbio žinutės įtraukiamos į kitą užklausą. Keisdamas agentą pradedi naują pokalbį. Pokalbis saugomas lange iki jo uždarymo. **Kurti** atveria interaktyvų agentą terminalo kortelėje su įvesta užduotimi. Užduoties tekstas perduodamas kaip paleidimo argumentas, tad nerašyk jame slaptažodžių ar raktų.
-4. „Gemini“ galima rinktis, kai kompiuteryje yra „agy“ arba „gemini“ vykdomasis failas. Tai pradinis terminalo režimas. Užduotis kopijuojama į iškarpinę, kad galėtum ją įklijuoti kliente.
+4. Gemini gali rinktis, kai kompiuteryje veikia komanda `agy` arba `gemini`. Spustelėjus "Kurti", PO-Code atveria terminalą ir nukopijuoja užduotį į iškarpinę. Įklijuok ją terminale.
 5. Uždarytą „PO-Code“ kortelę sugrąžina ⌘⌥P („Mac“) arba Ctrl+Alt+P. Komandų paieškoje taip pat yra „PO-Code: Atverti darbo vietą“.
 
 Mygtukas **+ Naujas pokalbis** atveria kitą kortelę. Kiekvienoje kortelėje gali turėti atskirą juodraštį, pokalbį ir agentą. Norėdamas tęsti ankstesnį pokalbį, pasirink jo kortelę viršuje. Uždarius kortelę jos pokalbis neišsaugomas. „Failai“, „Pakeitimai“ ir „Terminalas“ paslepia arba vėl parodo atitinkamą skydelį. Terminalą gali atverti ir nepasirinkęs projekto.
+
+## Jei agento pasirinkti nepavyksta
+
+PO-Code reikia komandų eilutės įrankio. Atverk naują terminalą ir patikrink, ar komanda `codex --version`, `gemini --version`, `agy --version` arba `claude --version` parodo tavo pasirinkto įrankio versiją. Vien grafinės programos ar redaktoriaus plėtinio gali nepakakti.
+
+Įdiegęs įrankį grįžk į PO-Code langą arba atverk naują pokalbį. Programa vėl ieškos trūkstamų agentų. Windows sistemoje PO-Code taip pat tikrina įprastą npm aplanką `%APPDATA%\npm` ir Codex diegimo aplanką `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`. Jei įrankį įdiegei kitur ir pakeitei `PATH`, visiškai užverk PO-Code ir paleisk iš naujo.
 
 ## Kalbėjimas
 

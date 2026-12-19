@@ -29,14 +29,29 @@ function activate(context) {
     appearance:require('./appearance.cjs').registerAppearance(vscode,context),
     showNotes:payload=>show().showNotes(payload)
   });
-  const providers=ai.discover();
+  const providers={};
   const chats=new Set();
   let number=1;
+  // Keep the executable of an existing conversation stable during a rescan.
+  function refreshAgents(){
+    const added=ai.discover({known:providers});
+    if(!Object.keys(added).length){ return; }
+    Object.assign(providers,added);
+    for(const chat of chats){ chat.updateAgents(); }
+  }
+  context.subscriptions.push(window.onDidChangeWindowState(state=>{
+    if(state.focused){
+      refreshAgents();
+    }else{
+      for(const chat of chats){ chat.stop(); }
+    }
+  }));
   function activateChat(chat){
     chats.delete(chat);
     chats.add(chat);
   }
   function openChat(agent){
+    refreshAgents();
     const title=chats.size?'Pokalbis '+(++number):'PO-Code';
     const chat=createChat(context,providers,agent,title,{
       openChat,activateChat,close:chat=>chats.delete(chat),onReady:updates.onReady,
@@ -103,7 +118,15 @@ function createChat(context,providers,agent,title,tabs) {
       agents:Object.keys(providers),selected,pow:!!pow,voice:voice.available(),focus});
   }
   const tab={
-    listen,reveal:()=>panel?.reveal(),dispose:()=>panel?.dispose(),
+    listen,stop,reveal:()=>panel?.reveal(),dispose:()=>panel?.dispose(),
+    updateAgents(){
+      if(!providers[selected]){
+        selected=Object.keys(providers)[0]||'claude';
+        tab.updatePow();
+      }else{
+        state();
+      }
+    },
     showNotes(payload){
       finishNotes();
       return new Promise(resolve=>{
@@ -137,7 +160,6 @@ function createChat(context,providers,agent,title,tabs) {
   workspace.onDidGrantWorkspaceTrust(()=>tab.updatePow(),null,disposing);
   workspace.onDidChangeWorkspaceFolders(()=>{reset();tab.updatePow()},null,disposing);
   workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('poCode.powPath'))tab.updatePow()},null,disposing);
-  window.onDidChangeWindowState(s=>{if(!s.focused)stop()},null,disposing);
   panel.webview.html=html(panel.webview);
   function stop(){
     capture=undefined;

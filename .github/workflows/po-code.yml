@@ -34,6 +34,15 @@ jobs:
         run: node scripts/po-version.cjs check "$TAG"
       - name: Tikrinti veikimą ir lietuvišką sąsają
         run: node --test extensions/po-code/test/project.test.cjs extensions/po-code/test/release.test.cjs extensions/po-code/test/updates.test.cjs
+      - name: Patikrinti per npm įdiegtus Codex ir Gemini CLI sistemoje Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'PO Code clients\npm'
+          npm.cmd install --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund '@openai/codex@0.179.0' '@google/gemini-cli@0.74.1'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node "$env:GITHUB_WORKSPACE\scripts\po-windows-agents.cjs" "$prefix"
 
   draft:
     name: Parengti leidimo juodraštį

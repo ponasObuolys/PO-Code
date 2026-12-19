@@ -9,6 +9,96 @@ const git = require('../git.cjs');
 const agents = require('../agents.cjs');
 const {findPow,validPow,purchaseUrl} = require('../pow.cjs');
 
+function windowsAgents(t) {
+	const home = fs.mkdtempSync(path.join(os.tmpdir(), 'po-agents '));
+	t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+	const appData = path.join(home, 'AppData', 'Roaming');
+	const npm = path.join(appData, 'npm');
+	function write(file, content = '') {
+		fs.mkdirSync(path.dirname(file), { recursive: true });
+		fs.writeFileSync(file, content, { mode: 0o755 });
+		return file;
+	}
+	function install(command, name, entry, shim = '.cmd') {
+		const root = path.join(npm, 'node_modules', name);
+		write(path.join(npm, command + shim));
+		write(path.join(root, 'package.json'), JSON.stringify({ name, bin: { [command]: entry } }));
+		return write(path.join(root, entry));
+	}
+	const discover = env => agents.discover({ windows: true, home, env });
+	return { home, appData, npm, write, install, discover };
+}
+
+test('Windows finds npm commands on a quoted Path and alongside a native installation', t => {
+	const { home, npm, write, install, discover } = windowsAgents(t);
+	const node = write(path.join(home, 'Node JS', 'node.exe'));
+	const claude = write(path.join(home, '.local', 'bin', 'claude.exe'));
+	const codex = install('codex', '@openai/codex', 'bin/codex.js');
+	const gemini = install('gemini', '@google/gemini-cli', 'bundle/gemini.js');
+	const env = { Path: '"' + npm + '";' + path.dirname(node) };
+	assert.deepEqual(discover(env), {
+		claude: { command: 'claude', title: 'Claude Code', file: claude },
+		codex: { command: 'codex', title: 'Codex', file: node, script: codex },
+		gemini: { command: 'gemini', title: 'Gemini', file: node, script: gemini }
+	});
+	const native = write(path.join(npm, 'codex.exe'));
+	const agy = write(path.join(npm, 'agy.exe'));
+	assert.deepEqual(discover(env).codex, { command: 'codex', title: 'Codex', file: native });
+	assert.deepEqual(discover(env).gemini, { command: 'agy', title: 'Gemini', file: agy });
+});
+
+test('Windows checks standard install locations even if the application inherited an older PATH', t => {
+	const { home, appData, npm, write, install, discover } = windowsAgents(t);
+	const local = path.join(home, 'AppData', 'Local');
+	const codex = write(path.join(local, 'Programs', 'OpenAI', 'Codex', 'bin', 'codex.exe'));
+	const node = write(path.join(npm, 'node.exe'));
+	const gemini = install('gemini', '@google/gemini-cli', 'dist/index.js', '.ps1');
+	const claude = install('claude', '@anthropic-ai/claude-code', 'bin/claude.exe');
+	const found = discover({ APPDATA: appData, LOCALAPPDATA: local });
+	assert.deepEqual([found.claude.file, found.codex.file, found.gemini.file, found.gemini.script], [claude, codex, node, gemini]);
+	assert.deepEqual(agents.terminalArgs(found.gemini, '', ''), [gemini]);
+});
+
+test('Windows ignores broken npm installs, unknown wrappers, relative paths and directories', t => {
+	const { npm, write, discover } = windowsAgents(t);
+	const pkg = path.join(npm, 'node_modules', '@openai', 'codex');
+	const manifest = path.join(pkg, 'package.json');
+	write(path.join(npm, 'node.exe'));
+	write(path.join(npm, 'codex.cmd'));
+	write(path.join(npm, 'gemini.bat'));
+	write(path.join(pkg, '..', 'outside.js'));
+	fs.mkdirSync(path.join(npm, 'claude.exe'));
+	for (const content of ['{', '{"name":"@openai/codex","bin":"missing.js"}', '{"name":"@openai/codex","bin":"../outside.js"}', '{"name":"other","bin":"cli.js"}']) {
+		write(manifest, content);
+		write(path.join(pkg, 'cli.js'));
+		assert.deepEqual(discover({ PATH: ';;.;' + npm }), {});
+	}
+	assert.deepEqual(discover({ PATH: path.relative(process.cwd(), npm), APPDATA: '.' }), {});
+});
+
+test('Codex npm passes the script and prompt as separate arguments and sends discussion text over stdin', async t => {
+	const { home, appData, npm, write, install, discover } = windowsAgents(t);
+	write(path.join(npm, 'node.exe'));
+	const script = install('codex', '@openai/codex', 'bin/codex.js');
+	write(script, [
+		'let input = "";',
+		'process.stdin.setEncoding("utf8").on("data", chunk => input += chunk).on("end", () => {',
+		'  const text = JSON.stringify({ args: process.argv.slice(2), input });',
+		'  console.log(JSON.stringify({ type: "item.completed", item: { type: "agent_message", text } }));',
+		'});'
+	].join('\n'));
+	const agent = discover({ APPDATA: appData }).codex;
+	const text = 'Pakeisk "Ąžuolas" & %PATH% | <tekstas>\nAntroji eilutė';
+	const history = [{ role: 'user', text }];
+	const args = agents.terminalArgs(agent, text, '');
+	assert.deepEqual(args, [script, ...agents.terminalArgs({ command: 'codex' }, text, '')]);
+	const result = await agents.ask({ ...agent, file: process.execPath }, home, history, '', undefined, () => {});
+	assert.deepEqual(JSON.parse(result), {
+		args: ['exec', '--sandbox', 'read-only', '--json', '--ephemeral', '--skip-git-repo-check', '-'],
+		input: agents.instructions(history, '', 'codex')
+	});
+});
+
 function powHome(t){
   const home=fs.mkdtempSync(path.join(os.tmpdir(),'po-discovery-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));

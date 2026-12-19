@@ -43,6 +43,7 @@ async function check(page) {
     }
   };
   let staged=false,showNotes;
+  const installed={claude:{title:'Claude Code'}};
   const mocks={
     './appearance.cjs':{registerAppearance(){}},
     vscode, './updates.cjs':{registerUpdates(_,context,services){showNotes=services.showNotes;return {onReady(){}}}}, './voice.cjs':{available:()=>true},
@@ -57,7 +58,7 @@ async function check(page) {
       push:async(_,id)=>pushes.push(id)
     },
     './agents.cjs':{
-      discover:()=>({claude:{title:'Claude Code'},codex:{title:'Codex'},gemini:{title:'Gemini'}}),
+      discover:()=>({...installed}),
       terminalArgs:(_,text)=>[text],
       ask:async(_,cwd,history,pow,signal)=>{
         if(!pow)return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('stop'))));
@@ -99,6 +100,16 @@ async function check(page) {
     assert.deepEqual(commands.at(-1),expected);
   };
   await command('.brand','poCode.updateMenu');
+  await page.locator('#agent option[value="codex"]:disabled').waitFor({state:'attached'});
+  await page.locator('#prompt').fill('Juodraštis');
+  installed.codex={title:'Codex'};
+  installed.gemini={title:'Gemini'};
+  events.focus({focused:true});
+  await page.locator('#agent option[value="codex"]:enabled').waitFor({state:'attached'});
+  assert.equal(await page.locator('#agent option:disabled').count(),0);
+  assert.equal(await page.locator('#agent').inputValue(),'claude');
+  assert.equal(await page.locator('#prompt').inputValue(),'Juodraštis');
+  await page.locator('#prompt').fill('');
   const dialog=page.locator('#powDialog');
   const pressed=async active=>page.locator('#pow[aria-pressed='+active+']').waitFor();
   const shot=async name=>{

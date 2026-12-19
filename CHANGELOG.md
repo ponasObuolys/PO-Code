@@ -2,6 +2,18 @@
 
 ## Dar neišleista
 
+## 0.6.1 – 2026-12-19
+
+### Klaidų pataisymai
+
+- Windows sistemoje dabar gali pasirinkti per npm įdiegtus Codex ir Gemini CLI. Anksčiau PO-Code ieškojo tik .exe failų, todėl agentų sąraše kartais galėjai pasirinkti tik Claude Code.
+- PO-Code iš naujo ieško trūkstamų agentų, kai grįžti į programos langą arba atveri naują pokalbį. Ankstesnėse kortelėse lieka tavo juodraščiai ir pasirinkti agentai.
+
+### Pastabos
+
+- PO-Code reikia agento komandų eilutės įrankio. Gemini veikia terminale.
+- Tai bandomoji versija. Apple dar nepatvirtino programos, o Windows diegiklis neturi leidėjo parašo.
+
 ## 0.6.0 – 2026-12-13
 
 ### Naujos funkcijos

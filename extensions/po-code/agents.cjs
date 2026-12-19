@@ -9,22 +9,101 @@ const agents = {
   codex:{title:'Codex',commands:['codex']},
   gemini:{title:'Gemini',commands:['agy','gemini']}
 };
-function discover() {
-  const paths = [...(process.env.PATH || '').split(path.delimiter),path.join(os.homedir(),'.local','bin'),'/opt/homebrew/bin','/usr/local/bin'];
-  const found={};
-  for (const [id,agent] of Object.entries(agents)) {
-    for (const command of agent.commands) {
-      for (const folder of paths.filter(d=>path.isAbsolute(d))) {
-        const file=path.join(folder,command+(process.platform==='win32'?'.exe':''));
-        try {
-          fs.accessSync(file,fs.constants.X_OK);
-          if(fs.statSync(file).isFile()) { found[id]={file,command,title:agent.title}; break; }
-        } catch { /* Continue with the next installation directory. */ }
-      }
-      if(found[id])break;
-    }
-  }
-  return found;
+const npmPackages = {
+	claude: '@anthropic-ai/claude-code',
+	codex: '@openai/codex',
+	gemini: '@google/gemini-cli'
+};
+
+function isFile(file, mode = fs.constants.F_OK) {
+	try {
+		if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+			return false;
+		}
+		if (mode !== fs.constants.F_OK) {
+			fs.accessSync(file, mode);
+		}
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/** Resolve the official npm package without interpreting a batch file or passing prompts to a shell. */
+function npmLauncher(folder, command, node) {
+	const name = npmPackages[command];
+	if (!name || !['.cmd', '.ps1', '.bat'].some(ext => isFile(path.join(folder, command + ext)))) {
+		return;
+	}
+	const root = path.join(folder, 'node_modules', name);
+	const manifest = path.join(root, 'package.json');
+	try {
+		const stat = fs.statSync(manifest);
+		if (!stat.isFile() || stat.size > 256 * 1024) {
+			return;
+		}
+		const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+		const entry = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[command];
+		if (pkg.name !== name || typeof entry !== 'string' || path.isAbsolute(entry) || entry.includes(':') || entry.split(/[\\/]/).includes('..')) {
+			return;
+		}
+		const file = path.join(root, entry);
+		if (/\.exe$/i.test(file) && isFile(file, fs.constants.X_OK)) {
+			return { file };
+		}
+		if (/\.[cm]?js$/i.test(file) && isFile(file, fs.constants.R_OK)) {
+			const adjacent = path.join(folder, 'node.exe');
+			const runtime = isFile(adjacent, fs.constants.X_OK) ? adjacent : node();
+			if (runtime) {
+				return { file: runtime, script: file };
+			}
+		}
+	} catch {
+		// Incomplete installation. Keep looking in the other directories.
+	}
+}
+
+function discover({ env = process.env, home = os.homedir(), windows = process.platform === 'win32', known = {} } = {}) {
+	const searchPath = windows ? env.PATH || env.Path || env.path : env.PATH;
+	const folders = (searchPath || '').split(windows ? ';' : ':')
+		.map(dir => windows ? dir.trim().replace(/^"(.*)"$/, '$1') : dir)
+		.filter(dir => path.isAbsolute(dir));
+	let runtime;
+	const node = () => runtime ??= [...folders.map(dir => path.join(dir, 'node.exe')), path.join(__dirname, 'runtime', 'node.exe')]
+		.find(file => isFile(file, fs.constants.X_OK));
+	const paths = new Set([...folders, path.join(home, '.local', 'bin')]);
+	if (windows) {
+		if (env.APPDATA) { paths.add(path.join(env.APPDATA, 'npm')); }
+	} else {
+		paths.add('/opt/homebrew/bin');
+		paths.add('/usr/local/bin');
+	}
+	const found = {};
+	for (const [id, agent] of Object.entries(agents)) {
+		if (Object.hasOwn(known, id)) {
+			continue;
+		}
+		for (const command of agent.commands) {
+			const dirs = new Set(paths);
+			if (command === 'codex') {
+				if (env.CODEX_INSTALL_DIR) { dirs.add(env.CODEX_INSTALL_DIR); }
+				if (windows && env.LOCALAPPDATA) {
+					dirs.add(path.join(env.LOCALAPPDATA, 'Programs', 'OpenAI', 'Codex', 'bin'));
+				}
+			}
+			for (const folder of dirs) {
+				if (!path.isAbsolute(folder)) { continue; }
+				const file = path.join(folder, command + (windows ? '.exe' : ''));
+				const launch = isFile(file, fs.constants.X_OK) ? { file } : windows && npmLauncher(folder, command, node);
+				if (launch) {
+					found[id] = { ...launch, command, title: agent.title };
+					break;
+				}
+			}
+			if (found[id]) { break; }
+		}
+	}
+	return found;
 }
 function instructions(history, pow, agent) {
   const query=history.slice(-12).map(m=>(m.role==='user'?'Naudotojas':'Asistentas')+'\n'+m.text).join('\n\n');
@@ -40,7 +119,7 @@ function ask(agent, cwd, history, pow, signal, status) {
   const args=codex?['exec','--sandbox','read-only','--json','--ephemeral','--skip-git-repo-check','-']:
     ['--print','--output-format','json','--permission-mode','plan','--tools','Read,Glob,Grep',...(pow?['--plugin-dir',pow]:[])];
   return new Promise((resolve,reject)=>{
-    const child=spawn(agent.file,args,{cwd,shell:false,windowsHide:true,signal,timeout:300000});
+    const child=spawn(agent.file,agent.script ? [agent.script, ...args] : args,{cwd,shell:false,windowsHide:true,signal,timeout:300000});
     let stdout='',stderr='',result='',failure='';
     child.on('error',()=>reject(Error('Nepavyko paleisti agento. Patikrink, ar jis įdiegtas.')));
     child.stdin.on('error',()=>{});
@@ -81,7 +160,7 @@ function ask(agent, cwd, history, pow, signal, status) {
 }
 function terminalArgs(agent, text, pow) {
   const prompt=text?'Užduotis. '+text+'\nPrieš git push visada sustok ir lauk atskiro naudotojo patvirtinimo.':'';
-  const args=[];
+  const args=agent.script ? [agent.script] : [];
   if(pow&&agent.command==='claude')args.push('--plugin-dir',pow);
   if (prompt) args.push(prompt);
   return args;
